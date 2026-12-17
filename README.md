@@ -14,7 +14,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Workspace path traversal protection and no-overwrite file creation.
 - **Optional screen vision:** when the checkbox is enabled, one screenshot is captured when you send each message and attached to that request for a local Ollama vision model.
 - **Screen-based click suggestions:** enter a goal and choose “Suggest a click from screen”; the local vision model inspects one screenshot and can display one coordinate-bounded click proposal with a screenshot preview.
-- **Controlled Edge browser actions:** launch a separate visible Edge profile, ask the local model for one browser action, and approve the exact target and text before it clicks a visible link/non-submit button, types into a normal text/search field or textarea, or presses Enter in a verified search field.
+- **Controlled Edge browser workflows:** launch a separate visible Edge profile, ask the local model to plan one next action at a time, and approve the exact target and text before it clicks a visible link/non-submit button, types into a normal text/search field or textarea, or presses Enter in a verified search field. After each action, the page is re-inspected and you must separately choose whether to continue. Workflows stop after eight approved actions.
 - Browser actions re-inspect the page before execution and reject stale targets, form-submit controls, credential-related fields/text, purchase/payment controls, destructive/account-security actions, and restricted or age-sensitive content. No webpage JavaScript is run from model output.
 - Screenshot image resizing and in-memory encoding; screenshots are not written to disk.
 - Automated tests for memory, workspace safety, and screenshot encoding.
@@ -22,13 +22,13 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 ## Not implemented yet
 
 - General Windows-wide mouse/keyboard automation outside the controlled browser.
-- Multi-step autonomous browser workflows (the current browser feature proposes and executes one approved action at a time).
+- Unattended browser automation. Workflows are deliberately interactive: every action requires a fresh approval and an explicit decision to continue.
 - AI-directed editing, overwriting, or deleting existing files.
 - Speech recognition, wake word, or text-to-speech.
 - Rosetta Stone mode.
 - Packaged Windows installer.
 
-Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot and displays a proposal only. Separately, controlled Edge browser actions can click or type after an explicit approval dialog. The Edge integration uses a dedicated profile in edge_profile/ and an automatically selected localhost-only debugging port; it does not attach to your everyday Edge profile. Use “Open controlled Edge”, navigate to the desired page in that window, type one task into the assistant's message box, and select “Browser task”. Review the target and exact text, then approve or cancel. Each request performs at most one action; ask again for the next step. Do not use this profile for private browsing or credentials.
+Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot and displays a proposal only. Separately, controlled Edge browser actions can click or type after an explicit approval dialog. The Edge integration uses a dedicated profile in edge_profile/ and an automatically selected localhost-only debugging port; it does not attach to your everyday Edge profile. Use “Open controlled Edge”, navigate to the desired page in that window, type a task into the assistant's message box, and select “Browser task”. Review the target and exact text, then approve or cancel. After each approved action, choose whether the assistant should inspect the page again and propose the next step. Every step needs a separate approval; the workflow stops after eight actions. Do not use this profile for private browsing or credentials.
 
 ## Requirements and setup
 
@@ -47,7 +47,8 @@ Screen vision lets the model inspect and describe what is visible. The “Sugges
 
    If either is too large for your computer, choose smaller compatible models and update config.json.
 4. Double-click run.bat. It creates the virtual environment if needed and installs/updates the required packages, including Playwright's Python library. Microsoft Edge must be installed; no separate browser download is needed.
-5. Use Ctrl+Alt+Space to bring up the assistant. Select “Open controlled Edge” to launch its separate browser profile.
+5. On Windows, the app creates a GermanKeiv AI shortcut in the Start Menu and uses the custom GK icon. To add it to the taskbar, open Start, search for “GermanKeiv AI”, right-click the app, and choose “Pin to taskbar” (the app does not silently change taskbar pins).
+6. Use Ctrl+Alt+Space to bring up the assistant. Select “Open controlled Edge” to launch its separate browser profile.
 
 ## Screen vision and privacy
 
@@ -101,4 +102,4 @@ GitHub Actions runs the test suite. Tests validate local memory, workspace path 
 
 https://germankeiv.github.io/ai/
 
-The website download is the Python source ZIP, not a compiled Windows installer.
+The website offers the Python source ZIP and a separate official Ollama for Windows download link. Ollama is not bundled. The desktop app creates a Start Menu shortcut; users can pin it to the taskbar through Windows Start.
