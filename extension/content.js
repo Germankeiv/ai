@@ -124,7 +124,8 @@
   }
 
   function findTarget(result, snap) {
-    const index = Number(result.targetIndex);
+    const rawIndex = result.targetIndex;
+    const index = rawIndex === null || rawIndex === undefined || rawIndex === "" ? -1 : Number(rawIndex);
     if (Number.isInteger(index) && index >= 0 && index < snap.targets.length) {
       const el = snap.targets[index];
       if (el && el.isConnected && visible(el)) return el;
