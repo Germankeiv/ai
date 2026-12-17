@@ -22,7 +22,6 @@ This is an actively developed foundation, not yet the complete autonomous assist
 ### Not implemented yet
 
 - AI-directed tool calling or autonomous task planning.
-- Screen capture and image understanding.
 - Mouse and keyboard control.
 - Browser automation.
 - Speech recognition, wake word, and text-to-speech.
@@ -54,6 +53,21 @@ The assistant must not claim these unfinished features work.
 5. Use Ctrl+Alt+Space to bring the window forward.
 
 The default Ollama endpoint is http://127.0.0.1:11434. Chat requests go to that local service.
+
+## Screen vision and privacy
+
+- Screen vision is **off by default**.
+- Enable **Screen vision — capture one screenshot with each message** to use it.
+- While enabled, one screenshot of the current virtual desktop is captured only when you send a message.
+- The screenshot is resized, encoded in memory, and sent to the configured local Ollama vision model. It is not saved to disk or retained in chat history.
+- Disable the checkbox to stop screen capture. Close private windows and hide sensitive information before enabling it.
+- The app does not continuously record the screen. Screen vision lets the model inspect and describe the display; it does not yet click, type, or control other apps.
+
+Download the default vision model once:
+
+    ollama pull llava:7b
+
+The default text model is qwen2.5:7b. If either model is too large for your computer, select a smaller compatible model and update config.json.
 
 ## Memory and workspace
 
@@ -91,7 +105,7 @@ Run the local tests with:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the same test suite. These tests cover the local memory and workspace modules; they do not validate Windows GUI behavior or hardware-dependent features.
+GitHub Actions runs the same test suite. These tests cover local memory, workspace safety, and screenshot image encoding. They do not validate a real Windows display capture or an Ollama vision response.
 
 ## Website
 
