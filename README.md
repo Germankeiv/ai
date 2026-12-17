@@ -13,20 +13,22 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Existing files cannot be overwritten, destinations must already exist, and proposed files are limited to 100 KB. No shell or arbitrary program execution is exposed.
 - Workspace path traversal protection and no-overwrite file creation.
 - **Optional screen vision:** when the checkbox is enabled, one screenshot is captured when you send each message and attached to that request for a local Ollama vision model.
-- **Screen-based click suggestions:** enter a goal and choose “Suggest a click from screen”; the local vision model inspects one screenshot and can display one coordinate-bounded click proposal with a screenshot preview. This is review-only and never clicks or moves the mouse.
+- **Screen-based click suggestions:** enter a goal and choose “Suggest a click from screen”; the local vision model inspects one screenshot and can display one coordinate-bounded click proposal with a screenshot preview.
+- **Controlled Edge browser actions:** launch a separate visible Edge profile, ask the local model for one browser action, and approve the exact target and text before it clicks a visible link/non-submit button or types into a normal text/search field or textarea.
+- Browser actions re-inspect the page before execution and reject stale targets, form-submit controls, credential-related fields/text, purchase/payment controls, and destructive/account-security actions. No webpage JavaScript is run from model output.
 - Screenshot image resizing and in-memory encoding; screenshots are not written to disk.
 - Automated tests for memory, workspace safety, and screenshot encoding.
 
 ## Not implemented yet
 
-- Autonomous computer control, mouse/keyboard actions, and browser automation.
+- General Windows-wide mouse/keyboard automation outside the controlled browser.
+- Multi-step autonomous browser workflows (the current browser feature proposes and executes one approved action at a time).
 - AI-directed editing, overwriting, or deleting existing files.
-- Mouse/keyboard control or browser automation.
 - Speech recognition, wake word, or text-to-speech.
 - Rosetta Stone mode.
 - Packaged Windows installer.
 
-Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot for the local vision model, asks it to identify one target matching the text in the message box, validates the returned coordinates against the resized screenshot, and displays a preview. Model suggestions can be inaccurate; inspect the screenshot and target yourself. This feature is proposal-only: it cannot click, type, or control other applications. Coordinates are relative to the screenshot preview and are not guaranteed to match a live desktop position.
+Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot and displays a proposal only. Separately, controlled Edge browser actions can click or type after an explicit approval dialog. The Edge integration uses a dedicated profile in edge_profile/ and a localhost-only debugging endpoint; it does not attach to your everyday Edge profile. Use “Open controlled Edge”, navigate to the desired page in that window, type one task into the assistant's message box, and select “Browser task”. Review the target and exact text, then approve or cancel. Each request performs at most one action; ask again for the next step. Do not use this profile for private browsing or credentials.
 
 ## Requirements and setup
 
@@ -44,8 +46,8 @@ Screen vision lets the model inspect and describe what is visible. The “Sugges
    ```
 
    If either is too large for your computer, choose smaller compatible models and update config.json.
-4. Double-click run.bat. It creates the virtual environment if needed and installs/updates the required packages.
-5. Use Ctrl+Alt+Space to bring up the assistant.
+4. Double-click run.bat. It creates the virtual environment if needed and installs/updates the required packages, including Playwright's Python library. Microsoft Edge must be installed; no separate browser download is needed.
+5. Use Ctrl+Alt+Space to bring up the assistant. Select “Open controlled Edge” to launch its separate browser profile.
 
 ## Screen vision and privacy
 
@@ -57,6 +59,8 @@ Screen vision lets the model inspect and describe what is visible. The “Sugges
 - Turn the checkbox off to stop screen capture.
 - Close private windows and hide sensitive information before enabling screen vision.
 - The default vision model is `llava:7b`. If it is missing, Ollama will report the model-not-found error; download it using the command above.
+- Browser actions inspect visible interactive labels only; form values and link query strings are not sent to the local model.
+- Browser actions are one at a time and require a fresh approval dialog. The app never submits forms, enters credential-related data, or handles purchases/payments.
 
 ## Memory and workspace
 
@@ -77,10 +81,11 @@ On first launch, config.json is created from config.example.json.
 - `memory_file`: local memory filename.
 - `request_timeout_seconds`: Ollama request timeout.
 - `screenshot_max_dimension`: maximum screenshot width or height.
+- `browser_debugging_port`: localhost-only Edge debugging port (default `9222`).
 
 ## Safety
 
-Purchases, payments, and money transfers are not implemented. The current screen feature only reads one screenshot per sent message when explicitly enabled. It does not yet control the mouse, keyboard, browser, or other apps. Future computer-control features must have visible activity, explicit approval, and an emergency stop. Run as a normal Windows user, not administrator.
+Purchases, payments, and money transfers are blocked. Browser control is limited to a separate visible Edge profile, one approved click or text-entry action at a time, and ordinary visible page controls. It does not submit forms, enter credentials, or control your normal Edge profile. General desktop mouse/keyboard control is not implemented. Keep the controlled browser free of private information, close it when finished, and run the app as a normal Windows user, not administrator.
 
 ## Tests
 
@@ -90,7 +95,7 @@ Run:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, screenshot encoding, and desktop click-proposal validation; they do not test a real Windows desktop capture, live Ollama response, screen-coordinate accuracy, or the native Windows approval dialog.
+GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, screenshot encoding, desktop click-proposal validation, and browser action policy checks. They do not test a live Edge session, live Ollama response, screen-coordinate accuracy, or native Windows approval dialogs.
 
 ## Website
 
