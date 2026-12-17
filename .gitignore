@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 venv/
 config.json
+memory.json
 workspace/
 logs/
 *.log
