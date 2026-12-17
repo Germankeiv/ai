@@ -107,6 +107,15 @@ class BrowserActionValidationTests(unittest.TestCase):
                     "reason": "The user asked to type.",
                 }, self.elements)
 
+    def test_blocks_text_fields_marked_as_credentials(self):
+        element = dict(self.elements[5], name="account_password", autocomplete="current-password")
+        with self.assertRaises(BrowserActionError):
+            validate_browser_action({
+                "action": "type", "element_id": 0,
+                "target": "Your name", "text": "ordinary text",
+                "reason": "The user asked to type.",
+            }, [element])
+
     def test_blocks_credential_like_text(self):
         with self.assertRaises(BrowserActionError):
             validate_browser_action({
