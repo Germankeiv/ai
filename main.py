@@ -126,7 +126,7 @@ class ClickSuggestionWorker(QThread):
             self.status_text.emit("Capturing one screenshot for a click suggestion…")
             image, width, height = capture_screen_snapshot(max_dimension=self.max_dimension)
             prompt = (
-                "The user's requested goal is: " + self.user_goal + "\\n"
+                "The user's requested goal is: " + self.user_goal + "\n"
                 "Inspect this screenshot and suggest ONE click only if there is a clearly visible, "
                 "unambiguous interface target that directly helps with that goal. Do not infer hidden controls. Coordinates must be "
                 "pixels measured from the TOP-LEFT of the attached image, whose dimensions are "
