@@ -13,6 +13,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Existing files cannot be overwritten, destinations must already exist, and proposed files are limited to 100 KB. No shell or arbitrary program execution is exposed.
 - Workspace path traversal protection and no-overwrite file creation.
 - **Optional screen vision:** when the checkbox is enabled, one screenshot is captured when you send each message and attached to that request for a local Ollama vision model.
+- **Screen-based click suggestions:** enter a goal and choose “Suggest a click from screen”; the local vision model inspects one screenshot and can display one coordinate-bounded click proposal with a screenshot preview. This is review-only and never clicks or moves the mouse.
 - Screenshot image resizing and in-memory encoding; screenshots are not written to disk.
 - Automated tests for memory, workspace safety, and screenshot encoding.
 
@@ -25,7 +26,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Rosetta Stone mode.
 - Packaged Windows installer.
 
-Screen vision lets the model inspect and describe what is visible. The new desktop-action module can validate and preview a single proposed click, but it is not connected to the model/UI and cannot execute clicks, type, or control other applications.
+Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot for the local vision model, asks it to identify one target matching the text in the message box, validates the returned coordinates against the resized screenshot, and displays a preview. Model suggestions can be inaccurate; inspect the screenshot and target yourself. This feature is proposal-only: it cannot click, type, or control other applications. Coordinates are relative to the screenshot preview and are not guaranteed to match a live desktop position.
 
 ## Requirements and setup
 
@@ -52,6 +53,7 @@ Screen vision lets the model inspect and describe what is visible. The new deskt
 - Enable **Screen vision — capture one screenshot with each message** when you want the assistant to inspect your current display.
 - It captures once when you press Send; it does not continuously record the screen.
 - The screenshot is resized, kept in memory, and sent to your configured local Ollama vision model. It is not saved to disk or retained in the chat history.
+- The separate click-suggestion control also takes one screenshot only when you press its button. It requires a goal in the message box and shows a review dialog; it never performs the proposed click.
 - Turn the checkbox off to stop screen capture.
 - Close private windows and hide sensitive information before enabling screen vision.
 - The default vision model is `llava:7b`. If it is missing, Ollama will report the model-not-found error; download it using the command above.
@@ -88,7 +90,7 @@ Run:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, screenshot encoding, and desktop click-proposal validation; they do not test a real Windows desktop capture, live Ollama response, or the native Windows approval dialog.
+GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, screenshot encoding, and desktop click-proposal validation; they do not test a real Windows desktop capture, live Ollama response, screen-coordinate accuracy, or the native Windows approval dialog.
 
 ## Website
 
