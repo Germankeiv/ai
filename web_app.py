@@ -239,3 +239,32 @@ if __name__ == "__main__":
     print("Local-only server. Keep this terminal window open while using the browser app.")
     threading.Timer(1.2, lambda: webbrowser.open("http://127.0.0.1:8765")).start()
     app.run(host="127.0.0.1", port=8765, debug=False, threaded=True, use_reloader=False)
+
+
+# Rosetta Stone practice automation uses a separate, visible Edge profile.
+from rosetta_agent import RosettaStoneAgent, RosettaAgentError
+rosetta_agent = RosettaStoneAgent(client, config["vision_model"], ROOT / "rosetta_edge_profile")
+
+@app.post("/api/rosetta/open")
+def rosetta_open():
+    try:
+        return jsonify(rosetta_agent.open_edge())
+    except (RosettaAgentError, Exception) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+@app.post("/api/rosetta/start")
+def rosetta_start():
+    data = request.get_json(silent=True) or {}
+    try:
+        maximum = max(1, min(int(data.get("max_steps", 80)), 100))
+        return jsonify(rosetta_agent.start(maximum))
+    except (RosettaAgentError, ValueError, TypeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+@app.post("/api/rosetta/stop")
+def rosetta_stop():
+    return jsonify(rosetta_agent.stop())
+
+@app.get("/api/rosetta/status")
+def rosetta_status():
+    return jsonify(rosetta_agent.status())
