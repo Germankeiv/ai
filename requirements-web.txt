@@ -2,3 +2,5 @@ Flask>=3.0,<4
 requests>=2.32,<3
 Pillow>=10,<13
 mss>=9,<11
+playwright>=1.50,<2
+pyttsx3>=2.90,<3
