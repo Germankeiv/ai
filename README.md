@@ -8,8 +8,9 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Local Ollama text chat with a stop-response control.
 - Local memory manager: add, view, and forget notes.
 - Restricted workspace manager: list and read supported files; create folders and new text/source files.
-- **AI-directed read-only tools:** the local model can list folders and read supported text files inside the dedicated workspace when needed to answer a request.
-- Tool calls are allowlisted, bounded, and limited to workspace listing and text reading; no shell or arbitrary program execution is exposed.
+- **AI-directed workspace tools:** the local model can list folders and read supported text files when needed.
+- **Approval-gated file creation:** the model can propose a brand-new text/source file. The app shows the exact destination and full contents in a confirmation dialog; nothing is written until you approve.
+- Existing files cannot be overwritten, destinations must already exist, and proposed files are limited to 100 KB. No shell or arbitrary program execution is exposed.
 - Workspace path traversal protection and no-overwrite file creation.
 - **Optional screen vision:** when the checkbox is enabled, one screenshot is captured when you send each message and attached to that request for a local Ollama vision model.
 - Screenshot image resizing and in-memory encoding; screenshots are not written to disk.
@@ -18,7 +19,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 ## Not implemented yet
 
 - Autonomous computer control, mouse/keyboard actions, and browser automation.
-- AI-directed file creation or editing (the current AI tool interface is read-only).
+- AI-directed editing, overwriting, or deleting existing files.
 - Mouse/keyboard control or browser automation.
 - Speech recognition, wake word, or text-to-speech.
 - Rosetta Stone mode.
@@ -60,7 +61,7 @@ Screen vision lets the model inspect and describe what is visible. It does not y
 - Memory is stored locally in memory.json. Avoid saving passwords, tokens, payment details, or other sensitive information.
 - Workspace tools operate only inside the configured workspace folder.
 - The workspace writer creates new files only; it does not overwrite or delete.
-- When you ask about a workspace file, the model may call its read-only tools to list folders or read supported text files. The visible Workspace files window remains available too. The AI cannot write or delete files through tool calls; use the Workspace window to create new folders or files yourself.
+- When you ask about workspace files, the model can list folders and read supported text files. It can also propose creating a new file. Before any file is created, a dialog shows the exact path and full contents; approve or deny it. It cannot overwrite or delete files, and it cannot create missing parent folders.
 
 ## Configuration
 
@@ -87,7 +88,7 @@ Run:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite. Tests validate local memory, workspace safety, read-only agent tools, and image encoding; they do not test a real Windows desktop capture, live Ollama response, or model-specific tool-call behavior.
+GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, and image encoding; they do not test a real Windows desktop capture, live Ollama response, or the native Windows approval dialog.
 
 ## Website
 
