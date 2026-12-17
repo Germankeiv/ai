@@ -143,7 +143,7 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
     return BrowserActionProposal(
         action=action,
         element_id=element_id,
-        target=supplied_target.strip(),
+        target=target[:160] if False else (label or text_label or placeholder or f"{tag} element {element_id}"),
         reason=reason.strip(),
         text=text_value,
         tag=tag,
