@@ -3,31 +3,262 @@
   window.__gkRosettaInstalled = true;
   const MODEL_URL = "https://germankeiv.github.io/ai/model.html";
   const MODEL_ORIGIN = "https://germankeiv.github.io";
-  let enabled=false, busy=false, frame=null, frameReady=false, speech=true, review=false, timer=null;
-  const style=document.createElement("style");
-  style.textContent=`#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:290px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}`;
+  let enabled = false, busy = false, frame = null, frameReady = false;
+  let speech = true, review = false;
+
+  const style = document.createElement("style");
+  style.textContent = "#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:300px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}";
   document.documentElement.append(style);
-  const panel=document.createElement("div");panel.id="gk-panel";panel.innerHTML='<strong>GERMANKEIV AI</strong><div id="gk-status">Assistant paused</div><button class="gk-gold" id="gk-toggle">Start</button><button id="gk-stop">Stop</button><small>AI practice runs only on this Rosetta Stone tab.</small>';document.documentElement.append(panel);
-  const status=panel.querySelector("#gk-status"),toggle=panel.querySelector("#gk-toggle");
-  function setStatus(t){status.textContent=t}
-  function ensureFrame(){if(frame)return;frame=document.createElement("iframe");frame.src=MODEL_URL;frame.title="GermanKeiv local AI model";frame.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px;border:0";document.documentElement.append(frame);frame.addEventListener("load",()=>{frameReady=true;setStatus("AI model page loaded. Preparing model…")})}
-  function visible(el){const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"&&el.getAttribute("aria-hidden")!=="true"}
-  function snapshot(){const nodes=[...document.querySelectorAll('button,[role="button"],[role="radio"],[role="option"],input:not([type="password"]),textarea,[contenteditable="true"]')].filter(visible).slice(0,100);return {title:document.title,text:(document.body.innerText||"").slice(0,7000),controls:nodes.map((e,i)=>({i,tag:e.tagName,role:e.getAttribute("role")||"",text:(e.innerText||e.getAttribute("aria-label")||e.value||"").trim().slice(0,180),placeholder:e.getAttribute("placeholder")||"",type:e.getAttribute("type")||"",disabled:!!e.disabled})).filter(x=>x.text||x.placeholder)}}
-  function findTarget(action, snap){const text=String(action.target||"").trim().toLowerCase();if(!text)return null;const candidates=[...document.querySelectorAll('button,[role="button"],[role="radio"],[role="option"],input:not([type="password"]),textarea,[contenteditable="true"]')].filter(visible);return candidates.find(e=>{const label=(e.innerText||e.getAttribute("aria-label")||e.value||e.getAttribute("placeholder")||"").trim().toLowerCase();return label===text||label.includes(text)||text.includes(label)&&label.length>2})||null}
-  function speak(text){if(!speech||!text)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=.88;speechSynthesis.speak(u)}catch{}}
-  function sendToModel(){return new Promise((resolve,reject)=>{if(!frameReady)return reject(Error("AI model is still starting"));const id=crypto.randomUUID();const timeout=setTimeout(()=>reject(Error("AI model timed out")),90000);function listener(e){if(e.origin!==MODEL_ORIGIN||e.source!==frame.contentWindow||e.data?.id!==id)return;window.removeEventListener("message",listener);clearTimeout(timeout);e.data.error?reject(Error(e.data.error)):resolve(e.data.result)}window.addEventListener("message",listener);frame.contentWindow.postMessage({type:"GK_ROSETTA_ANALYZE",id,snapshot:snapshot()},MODEL_ORIGIN)})}
-  async function step(){if(!enabled||busy)return;busy=true;try{if(!frame)ensureFrame();if(!frameReady){setStatus("Loading the local AI model…");return}setStatus("Reading the current exercise…");const result=await sendToModel();if(!enabled)return;if(!result||!Number.isFinite(result.confidence)||result.confidence<0.84||!["click","type","speak","wait","done"].includes(result.action)){setStatus("Not confident enough. Paused so you can answer.");enabled=false;await chrome.storage.local.set({gkEnabled:false});return}
-      if(result.action==="wait"){setStatus("Waiting for the exercise to update…");return}
-      if(result.action==="done"){setStatus("Lesson appears complete.");enabled=false;await chrome.storage.local.set({gkEnabled:false});return}
-      if(result.action==="speak"){speak(result.value||"");setStatus("Spoke the Spanish phrase. Check whether Rosetta heard it.");return}
-      const target=findTarget(result,snapshot());if(!target){setStatus("Could not safely find that control. Paused.");enabled=false;await chrome.storage.local.set({gkEnabled:false});return}
-      if(review&&!confirm("GermanKeiv AI proposes: "+result.action+" on “"+(target.innerText||target.getAttribute("aria-label")||target.placeholder)+"”. Continue?")){enabled=false;await chrome.storage.local.set({gkEnabled:false});setStatus("Paused for review.");return}
-      if(result.action==="click"){if(target.disabled){setStatus("That control is disabled. Waiting.");return}target.click();setStatus("Selected: "+(target.innerText||target.getAttribute("aria-label")||"answer"))}
-      else if(result.action==="type"){if(!("value" in target)&&!target.isContentEditable){setStatus("That is not a supported text field. Paused.");enabled=false;return}const val=String(result.value||"");if(target.isContentEditable){target.focus();document.execCommand("insertText",false,val)}else{const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target),"value")?.set;setter?setter.call(target,val):target.value=val;target.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:val}));target.dispatchEvent(new Event("change",{bubbles:true}))}setStatus("Filled the visible answer field.")}
-    }catch(e){setStatus("AI paused: "+e.message)}finally{busy=false}}
-  toggle.addEventListener("click",async()=>{enabled=!enabled;await chrome.storage.local.set({gkEnabled:enabled});setStatus(enabled?"Starting AI model…":"Assistant paused");if(enabled){ensureFrame();step()}});
-  panel.querySelector("#gk-stop").addEventListener("click",async()=>{enabled=false;await chrome.storage.local.set({gkEnabled:false});speechSynthesis.cancel();setStatus("Assistant stopped.")});
-  chrome.storage.onChanged.addListener((changes)=>{if(changes.gkEnabled){enabled=!!changes.gkEnabled.newValue;toggle.textContent=enabled?"Pause":"Start";if(enabled){ensureFrame();step()}else{speechSynthesis.cancel();setStatus("Assistant paused")}}if(changes.gkSpeech)speech=changes.gkSpeech.newValue!==false;if(changes.gkReview)review=!!changes.gkReview.newValue});
-  chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview"]).then(s=>{enabled=!!s.gkEnabled;speech=s.gkSpeech!==false;review=!!s.gkReview;toggle.textContent=enabled?"Pause":"Start";if(enabled){ensureFrame();step()}});
-  timer=setInterval(()=>{if(enabled&&!busy)step()},5500);
+  const panel = document.createElement("div");
+  panel.id = "gk-panel";
+  panel.innerHTML = '<strong>GERMANKEIV AI</strong><div id="gk-status">Assistant paused</div><button class="gk-gold" id="gk-toggle">Start</button><button id="gk-stop">Stop</button><small id="gk-details">Ready to inspect this lesson.</small>';
+  document.documentElement.append(panel);
+  const status = panel.querySelector("#gk-status");
+  const toggle = panel.querySelector("#gk-toggle");
+  const details = panel.querySelector("#gk-details");
+  const setStatus = message => { status.textContent = message; };
+
+  function ensureFrame() {
+    if (frame) return;
+    frame = document.createElement("iframe");
+    frame.src = MODEL_URL;
+    frame.title = "GermanKeiv local AI model";
+    frame.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px;border:0";
+    document.documentElement.append(frame);
+    frame.addEventListener("load", () => { frameReady = true; setStatus("AI runtime loaded. Preparing model…"); });
+  }
+
+  function documents() {
+    const result = [], seen = new Set();
+    function visit(doc) {
+      if (!doc || seen.has(doc)) return;
+      seen.add(doc);
+      result.push(doc);
+      for (const frameEl of doc.querySelectorAll("iframe,frame")) {
+        try { if (frameEl.contentDocument) visit(frameEl.contentDocument); } catch (_) {}
+      }
+    }
+    visit(document);
+    return result;
+  }
+
+  const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='textbox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),label";
+
+  function elementsIn(doc) {
+    const found = [], seen = new Set();
+    function scan(root) {
+      if (!root || !root.querySelectorAll) return;
+      for (const el of root.querySelectorAll(selector)) {
+        if (!seen.has(el)) { seen.add(el); found.push(el); }
+      }
+      for (const el of root.querySelectorAll("*")) if (el.shadowRoot) scan(el.shadowRoot);
+    }
+    scan(doc);
+    return found;
+  }
+
+  function visible(el) {
+    if (!el || !el.isConnected) return false;
+    const view = el.ownerDocument.defaultView;
+    const rect = el.getBoundingClientRect();
+    const css = view.getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 && css.display !== "none" &&
+      css.visibility !== "hidden" && css.opacity !== "0" &&
+      el.getAttribute("aria-hidden") !== "true";
+  }
+
+  function disabled(el) {
+    return !!(el.disabled || el.getAttribute("aria-disabled") === "true" || el.closest("[aria-disabled='true']"));
+  }
+
+  function textField(el) {
+    if (el.isContentEditable || el.getAttribute("role") === "textbox" || el.tagName === "TEXTAREA") return true;
+    return el.tagName === "INPUT" && ["text","search","email","url","tel"].includes((el.type || "text").toLowerCase());
+  }
+
+  function label(el) {
+    const values = [el.innerText, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("placeholder")];
+    if (el.labels) for (const item of el.labels) values.push(item.innerText);
+    const labelled = el.getAttribute("aria-labelledby");
+    if (labelled) for (const id of labelled.split(/\s+/)) {
+      const item = el.ownerDocument.getElementById(id);
+      if (item) values.push(item.innerText);
+    }
+    if (el.tagName === "INPUT" && el.type !== "password") values.push(el.value);
+    return values.filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 220);
+  }
+
+  function snapshot() {
+    const targets = [], controls = [], texts = [];
+    documents().forEach((doc, frameIndex) => {
+      texts.push((doc.body && doc.body.innerText || "").slice(0, 5500));
+      for (const el of elementsIn(doc)) {
+        if (!visible(el)) continue;
+        const field = textField(el), name = label(el);
+        if (!name && !field) continue;
+        const index = targets.length;
+        targets.push(el);
+        controls.push({ index, frame: frameIndex, tag: el.tagName.toLowerCase(),
+          role: el.getAttribute("role") || "", kind: field ? "text-field" : "clickable",
+          text: name, placeholder: el.getAttribute("placeholder") || "",
+          type: el.getAttribute("type") || "", disabled: disabled(el) });
+      }
+    });
+    return { targets, payload: { title: document.title, text: texts.join("\n--- embedded lesson frame ---\n").slice(0, 9000), controls } };
+  }
+
+  function askModel(data) {
+    return new Promise((resolve, reject) => {
+      if (!frameReady) return reject(Error("AI runtime is still starting"));
+      const id = crypto.randomUUID();
+      const timeout = setTimeout(() => reject(Error("AI model timed out")), 90000);
+      function receive(event) {
+        if (event.origin !== MODEL_ORIGIN || event.source !== frame.contentWindow || event.data?.id !== id) return;
+        window.removeEventListener("message", receive);
+        clearTimeout(timeout);
+        event.data.error ? reject(Error(event.data.error)) : resolve(event.data.result);
+      }
+      window.addEventListener("message", receive);
+      frame.contentWindow.postMessage({ type: "GK_ROSETTA_ANALYZE", id, snapshot: data }, MODEL_ORIGIN);
+    });
+  }
+
+  function findTarget(result, snap) {
+    const index = Number(result.targetIndex);
+    if (Number.isInteger(index) && index >= 0 && index < snap.targets.length) {
+      const el = snap.targets[index];
+      if (el && el.isConnected && visible(el)) return el;
+    }
+    const wanted = String(result.target || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!wanted) return null;
+    return snap.targets.find(el => {
+      const actual = label(el).toLowerCase().replace(/\s+/g, " ").trim();
+      return actual && (actual === wanted || actual.includes(wanted) || (wanted.includes(actual) && actual.length > 2));
+    }) || null;
+  }
+
+  function speak(value) {
+    if (!speech || !value) return;
+    try { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(value); utterance.lang = "es-ES"; utterance.rate = 0.88; speechSynthesis.speak(utterance); } catch (_) {}
+  }
+
+  function setNativeValue(el, value) {
+    let proto = Object.getPrototypeOf(el), setter = null;
+    while (proto && !setter) {
+      const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+      if (descriptor && descriptor.set) setter = descriptor.set;
+      proto = Object.getPrototypeOf(proto);
+    }
+    if (setter) setter.call(el, value); else el.value = value;
+  }
+
+  function typeAnswer(el, value) {
+    const answer = String(value || "");
+    if (!answer.trim()) throw Error("The AI returned an empty writing answer.");
+    el.focus();
+    if (el.isContentEditable || el.getAttribute("role") === "textbox") {
+      const doc = el.ownerDocument, selection = doc.getSelection(), range = doc.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let inserted = false;
+      try { inserted = doc.execCommand("insertText", false, answer); } catch (_) {}
+      if (!inserted) el.textContent = answer;
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: answer }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      setNativeValue(el, answer);
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: answer }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  async function pause(message) {
+    enabled = false;
+    await chrome.storage.local.set({ gkEnabled: false });
+    toggle.textContent = "Start";
+    setStatus(message);
+  }
+
+  async function step() {
+    if (!enabled || busy) return;
+    busy = true;
+    try {
+      if (!frame) ensureFrame();
+      if (!frameReady) { setStatus("Loading the local AI model…"); return; }
+      setStatus("Reading the current exercise…");
+      const snap = snapshot();
+      const fields = snap.payload.controls.filter(item => item.kind === "text-field").length;
+      details.textContent = "Detected " + snap.payload.controls.length + " visible controls and " + fields + " writing fields.";
+      const result = await askModel(snap.payload);
+      if (!enabled) return;
+      if (!result || !Number.isFinite(Number(result.confidence)) || Number(result.confidence) < 0.84 ||
+          !["click","type","speak","wait","done"].includes(result.action)) {
+        await pause("Not confident enough. Paused so you can answer.");
+        return;
+      }
+      if (result.action === "wait") { setStatus("Waiting for the exercise to update…"); return; }
+      if (result.action === "done") { await pause("Lesson appears complete."); return; }
+      if (result.action === "speak") { speak(result.value || ""); setStatus("Spoke the Spanish phrase. Check whether Rosetta heard it."); return; }
+
+      const target = findTarget(result, snap);
+      if (!target) { await pause("Could not match the AI answer to a visible control."); return; }
+      if (disabled(target)) { setStatus("That control is disabled. Waiting for the exercise."); return; }
+      if (review && !confirm("GermanKeiv AI proposes: " + result.action + " on “" + label(target) + "”. Continue?")) {
+        await pause("Paused for review.");
+        return;
+      }
+      if (result.action === "click") {
+        if (textField(target)) { await pause("The AI selected a writing field as a click target. Please review."); return; }
+        target.scrollIntoView({ block: "center", inline: "center" });
+        target.click();
+        setStatus("Selected: " + (label(target) || "answer"));
+      } else if (result.action === "type") {
+        if (!textField(target)) { await pause("The AI did not identify a supported writing field."); return; }
+        typeAnswer(target, result.value);
+        setStatus("Filled the writing answer. Review it before continuing.");
+      }
+    } catch (error) {
+      setStatus("AI paused: " + error.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  toggle.addEventListener("click", async () => {
+    enabled = !enabled;
+    await chrome.storage.local.set({ gkEnabled: enabled });
+    toggle.textContent = enabled ? "Pause" : "Start";
+    setStatus(enabled ? "Starting AI model…" : "Assistant paused");
+    if (enabled) { ensureFrame(); step(); }
+  });
+
+  panel.querySelector("#gk-stop").addEventListener("click", async () => {
+    enabled = false;
+    await chrome.storage.local.set({ gkEnabled: false });
+    try { speechSynthesis.cancel(); } catch (_) {}
+    toggle.textContent = "Start";
+    setStatus("Assistant stopped.");
+  });
+
+  chrome.storage.onChanged.addListener(changes => {
+    if (changes.gkEnabled) {
+      enabled = !!changes.gkEnabled.newValue;
+      toggle.textContent = enabled ? "Pause" : "Start";
+      if (enabled) { ensureFrame(); step(); }
+      else { try { speechSynthesis.cancel(); } catch (_) {} setStatus("Assistant paused"); }
+    }
+    if (changes.gkSpeech) speech = changes.gkSpeech.newValue !== false;
+    if (changes.gkReview) review = !!changes.gkReview.newValue;
+  });
+
+  chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview"]).then(settings => {
+    enabled = !!settings.gkEnabled;
+    speech = settings.gkSpeech !== false;
+    review = !!settings.gkReview;
+    toggle.textContent = enabled ? "Pause" : "Start";
+    if (enabled) { ensureFrame(); step(); }
+  });
+
+  setInterval(() => { if (enabled && !busy) step(); }, 5500);
 })();
