@@ -90,6 +90,16 @@ def _sensitive_text(value: str) -> bool:
     return any(term in lowered for term in SENSITIVE_TEXT_MARKERS)
 
 
+def validate_browser_goal(goal: str) -> str:
+    if not isinstance(goal, str) or not goal.strip():
+        raise BrowserActionError("Enter a clear browser task.")
+    if _blocked(goal) or _sensitive_text(goal):
+        raise BrowserActionError("This browser task is not available under the current safety restrictions.")
+    if len(goal.strip()) > 1000:
+        raise BrowserActionError("Browser task descriptions are limited to 1,000 characters.")
+    return goal.strip()
+
+
 def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserActionProposal:
     if not isinstance(payload, dict):
         raise BrowserActionError("The browser action must be a JSON object.")
