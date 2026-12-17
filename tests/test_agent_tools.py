@@ -40,5 +40,57 @@ class ReadOnlyAgentToolTests(unittest.TestCase):
         self.assertEqual(names, {"list_workspace", "read_workspace_file"})
 
 
+    def test_create_proposal_is_denied_without_approval(self):
+        result = json.loads(self.agent.execute(
+            "propose_create_workspace_file",
+            {"path": "draft.txt", "content": "hello"},
+        ))
+        self.assertFalse(result["approved"])
+        self.assertFalse((Path(self.temp.name) / "draft.txt").exists())
+
+    def test_create_proposal_requires_and_uses_approval(self):
+        approvals = []
+        def approve(path, content):
+            approvals.append((path, content))
+            return True
+
+        result = json.loads(self.agent.execute(
+            "propose_create_workspace_file",
+            {"path": "draft.txt", "content": "hello"},
+            approval_callback=approve,
+        ))
+        self.assertTrue(result["approved"])
+        self.assertEqual(approvals, [("draft.txt", "hello")])
+        self.assertEqual((Path(self.temp.name) / "draft.txt").read_text(), "hello")
+
+    def test_declined_creation_does_not_write(self):
+        result = json.loads(self.agent.execute(
+            "propose_create_workspace_file",
+            {"path": "draft.txt", "content": "hello"},
+            approval_callback=lambda path, content: False,
+        ))
+        self.assertFalse(result["approved"])
+        self.assertFalse((Path(self.temp.name) / "draft.txt").exists())
+
+    def test_creation_cannot_overwrite_existing_file(self):
+        self.workspace.create_text_file("draft.txt", "original")
+        result = json.loads(self.agent.execute(
+            "propose_create_workspace_file",
+            {"path": "draft.txt", "content": "replacement"},
+            approval_callback=lambda path, content: True,
+        ))
+        self.assertIn("error", result)
+        self.assertEqual((Path(self.temp.name) / "draft.txt").read_text(), "original")
+
+    def test_creation_rejects_missing_parent_folder(self):
+        result = json.loads(self.agent.execute(
+            "propose_create_workspace_file",
+            {"path": "missing/draft.txt", "content": "hello"},
+            approval_callback=lambda path, content: True,
+        ))
+        self.assertIn("error", result)
+        self.assertFalse((Path(self.temp.name) / "missing").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
