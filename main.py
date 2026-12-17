@@ -720,7 +720,8 @@ class MainWindow(QMainWindow):
         heading = QLabel("The AI proposes one action on the controlled Edge page:")
         heading.setWordWrap(True)
         layout.addWidget(heading)
-        page_label = QLabel(f"Page: {result['page_title']}\\n{result['page_url']}")
+        safe_page_url = result["page_url"].split("?", 1)[0].split("#", 1)[0]
+        page_label = QLabel(f"Page: {result['page_title']}\\n{safe_page_url}")
         page_label.setWordWrap(True)
         layout.addWidget(page_label)
         details = QLabel(proposal.preview_text())
@@ -762,18 +763,20 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Browser action not completed", message)
 
     def on_browser_worker_finished(self):
+        if self.browser_action_worker and self.browser_action_worker.isRunning():
+            return
         self.browser_task_button.setDisabled(False)
         self.open_browser_button.setDisabled(False)
         self.send_button.setDisabled(False)
         self.suggest_button.setDisabled(False)
-        if not (self.browser_action_worker and self.browser_action_worker.isRunning()):
-            self.status.setText("● Ready · Local model")
+        self.status.setText("● Ready · Local model")
 
     def on_browser_action_finished(self):
         self.browser_task_button.setDisabled(False)
         self.open_browser_button.setDisabled(False)
         self.send_button.setDisabled(False)
         self.suggest_button.setDisabled(False)
+        self.status.setText("● Ready · Local model")
 
     def handle_tool_approval(self, request: dict):
         dialog = QDialog(self)
