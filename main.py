@@ -128,7 +128,7 @@ class ClickSuggestionWorker(QThread):
             prompt = (
                 "The user's requested goal is: " + self.user_goal + "\n"
                 "Inspect this screenshot and suggest ONE click only if there is a clearly visible, "
-                "unambiguous interface target that directly helps with that goal. Do not infer hidden controls. Coordinates must be "
+                "unambiguous interface target that directly helps with that goal. Never suggest purchase, checkout, payment, money-transfer, credential-entry, password, security, or destructive controls. Do not infer hidden controls. Coordinates must be "
                 "pixels measured from the TOP-LEFT of the attached image, whose dimensions are "
                 f"{width} by {height}. Return only a JSON object with exactly these keys: "
                 '{"action":"click","x":123,"y":456,"target":"short visible target label",'
@@ -384,6 +384,7 @@ class MainWindow(QMainWindow):
         memory_button = QPushButton("Memory")
         workspace_button = QPushButton("Workspace files")
         self.suggest_button = QPushButton("Suggest a click from screen")
+        self.suggest_button.setToolTip("Captures one screenshot for your local vision model. Close private windows and hide credentials first. Review-only; it never clicks.")
         memory_button.clicked.connect(self.open_memory)
         workspace_button.clicked.connect(self.open_workspace)
         self.suggest_button.clicked.connect(self.suggest_screen_click)
@@ -397,7 +398,7 @@ class MainWindow(QMainWindow):
         self.screen_toggle.setChecked(False)
         self.screen_toggle.setToolTip("Off by default. When enabled, one screenshot is captured only when you send a message and sent to your local Ollama vision model.")
         layout.addWidget(self.screen_toggle)
-        privacy = QLabel("Screen capture is off by default. When enabled, one screenshot is captured per message, kept in memory, and not saved to disk.")
+        privacy = QLabel("Screen capture is off by default. Screen suggestions also capture one screenshot only when requested. Images are sent to your local Ollama model and are not saved to disk. Close private windows and hide credentials first.")
         privacy.setObjectName("subtle")
         privacy.setWordWrap(True)
         layout.addWidget(privacy)
