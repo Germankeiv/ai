@@ -772,6 +772,9 @@ class MainWindow(QMainWindow):
         approve.clicked.connect(dialog.accept)
         deny.clicked.connect(dialog.reject)
         if dialog.exec() != QDialog.Accepted:
+            self.browser_goal = ""
+            self.browser_history = []
+            self.continue_browser_plan = False
             self.status.setText("● Browser action cancelled")
             return
         self.browser_action_worker = BrowserActionWorker(
@@ -799,6 +802,8 @@ class MainWindow(QMainWindow):
 
     def on_browser_error(self, message: str):
         self.continue_browser_plan = False
+        self.browser_goal = ""
+        self.browser_history = []
         self.append_message("assistant", message)
         self.status.setText("● Browser action needs attention")
         QMessageBox.information(self, "Browser action not completed", message)
