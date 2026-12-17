@@ -1,0 +1,129 @@
+import unittest
+
+from browser_agent import (
+    BrowserActionError,
+    validate_browser_action,
+)
+
+
+class BrowserActionValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.elements = [
+            {
+                "id": 0, "tag": "button", "role": "", "label": "Search",
+                "text": "Search", "placeholder": "", "href": "",
+                "input_type": "", "button_type": "button",
+                "visible": True, "enabled": True,
+            },
+            {
+                "id": 1, "tag": "input", "role": "", "label": "Search",
+                "text": "", "placeholder": "Search the web", "href": "",
+                "input_type": "search", "button_type": "",
+                "visible": True, "enabled": True,
+            },
+            {
+                "id": 2, "tag": "input", "role": "", "label": "Password",
+                "text": "", "placeholder": "Password", "href": "",
+                "input_type": "password", "button_type": "",
+                "visible": True, "enabled": True,
+            },
+            {
+                "id": 3, "tag": "button", "role": "", "label": "Buy now",
+                "text": "Buy now", "placeholder": "", "href": "",
+                "input_type": "", "button_type": "button",
+                "visible": True, "enabled": True,
+            },
+            {
+                "id": 4, "tag": "button", "role": "", "label": "Continue",
+                "text": "Continue", "placeholder": "", "href": "",
+                "input_type": "", "button_type": "submit",
+                "visible": True, "enabled": True,
+            },
+            {
+                "id": 5, "tag": "input", "role": "", "label": "Name",
+                "text": "", "placeholder": "Your name", "href": "",
+                "input_type": "text", "button_type": "",
+                "visible": True, "enabled": True,
+            },
+        ]
+
+    def test_validates_click_on_visible_button(self):
+        result = validate_browser_action({
+            "action": "click", "element_id": 0,
+            "target": "Search", "reason": "The user asked to search.",
+        }, self.elements)
+        self.assertEqual(result.action, "click")
+        self.assertEqual(result.target, "Search")
+
+    def test_validates_text_entry_in_search_field(self):
+        result = validate_browser_action({
+            "action": "type", "element_id": 1,
+            "target": "Search the web", "text": "weather forecast",
+            "reason": "The user asked to search for this phrase.",
+        }, self.elements)
+        self.assertEqual(result.text, "weather forecast")
+        self.assertIn("weather forecast", result.preview_text())
+
+    def test_rejects_unknown_actions_and_invalid_ids(self):
+        for payload in (
+            {"action": "navigate", "element_id": 0, "target": "Search", "reason": "Open page"},
+            {"action": "click", "element_id": True, "target": "Search", "reason": "Click target"},
+            {"action": "click", "element_id": 99, "target": "Search", "reason": "Click target"},
+            [],
+        ):
+            with self.subTest(payload=payload), self.assertRaises(BrowserActionError):
+                validate_browser_action(payload, self.elements)
+
+    def test_rejects_hidden_or_disabled_targets(self):
+        for field, value in (("visible", False), ("enabled", False)):
+            elements = [dict(self.elements[0], **{field: value})]
+            with self.subTest(field=field), self.assertRaises(BrowserActionError):
+                validate_browser_action({
+                    "action": "click", "element_id": 0,
+                    "target": "Search", "reason": "Click search.",
+                }, elements)
+
+    def test_blocks_purchase_and_sensitive_controls(self):
+        for element_id in (2, 3):
+            with self.subTest(element_id=element_id), self.assertRaises(BrowserActionError):
+                validate_browser_action({
+                    "action": "click", "element_id": element_id,
+                    "target": "Target", "reason": "The user asked for it.",
+                }, self.elements)
+
+    def test_blocks_form_submission(self):
+        with self.assertRaises(BrowserActionError):
+            validate_browser_action({
+                "action": "click", "element_id": 4,
+                "target": "Continue", "reason": "Continue the form.",
+            }, self.elements)
+
+    def test_typing_only_allowed_in_plain_text_fields(self):
+        for element_id in (0, 2):
+            with self.subTest(element_id=element_id), self.assertRaises(BrowserActionError):
+                validate_browser_action({
+                    "action": "type", "element_id": element_id,
+                    "target": "Field", "text": "hello",
+                    "reason": "The user asked to type.",
+                }, self.elements)
+
+    def test_blocks_credential_like_text(self):
+        with self.assertRaises(BrowserActionError):
+            validate_browser_action({
+                "action": "type", "element_id": 5,
+                "target": "Your name", "text": "my password is secret",
+                "reason": "The user asked to enter text.",
+            }, self.elements)
+
+    def test_requires_reason_and_bounded_text(self):
+        for reason, text in (("", "hello"), ("Because", "x" * 2001)):
+            with self.subTest(reason=reason, text_length=len(text)), self.assertRaises(BrowserActionError):
+                validate_browser_action({
+                    "action": "type", "element_id": 5,
+                    "target": "Your name", "text": text,
+                    "reason": reason,
+                }, self.elements)
+
+
+if __name__ == "__main__":
+    unittest.main()
