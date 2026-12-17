@@ -151,8 +151,8 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
         text_value = payload.get("text")
         if not isinstance(text_value, str) or not 1 <= len(text_value) <= 2000:
             raise BrowserActionError("Text must contain 1–2,000 characters.")
-        if _sensitive_text(text_value):
-            raise BrowserActionError("The requested text appears to contain credential-related content and is blocked.")
+        if _sensitive_text(text_value) or _blocked(text_value):
+            raise BrowserActionError("The requested text appears sensitive, restricted, or unsafe for browser automation and is blocked.")
 
     return BrowserActionProposal(
         action=action,
