@@ -336,6 +336,10 @@ class MainWindow(QMainWindow):
         privacy.setObjectName("subtle")
         privacy.setWordWrap(True)
         layout.addWidget(privacy)
+        tools_note = QLabel("Workspace agent tools: the AI can list and read supported text files inside the workspace when relevant. It cannot edit or delete them.")
+        tools_note.setObjectName("subtle")
+        tools_note.setWordWrap(True)
+        layout.addWidget(tools_note)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
