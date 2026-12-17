@@ -314,6 +314,25 @@ def _browser_page(port: int):
         raise
 
 
+def _ensure_safe_page(page) -> None:
+    """Refuse browser automation on purchase, checkout, or sensitive account pages."""
+    try:
+        page_text = page.locator("body").inner_text(timeout=2000)[:12000]
+    except Exception:
+        page_text = ""
+    context = " ".join((page.url, page.title(), page_text)).casefold()
+    page_terms = (
+        "checkout", "shopping cart", "cart total", "order summary",
+        "payment details", "payment method", "billing address",
+        "place order", "confirm purchase", "review your order",
+        "account settings", "security settings", "profile settings",
+    )
+    if any(term in context for term in page_terms):
+        raise BrowserActionError(
+            "Browser actions are disabled on checkout, payment, order, or sensitive account pages."
+        )
+
+
 def _visible_elements(page) -> list[dict]:
     return page.locator(ELEMENT_SELECTOR).evaluate_all(
         """nodes => nodes.map((el, index) => {
@@ -347,6 +366,7 @@ def _visible_elements(page) -> list[dict]:
 def inspect_current_page(port: int = 9222) -> dict:
     playwright, _browser, page = _browser_page(port)
     try:
+        _ensure_safe_page(page)
         elements = _visible_elements(page)
         return {
             "url": page.url[:500],
@@ -360,6 +380,7 @@ def inspect_current_page(port: int = 9222) -> dict:
 def execute_browser_action(proposal: BrowserActionProposal, port: int = 9222) -> str:
     playwright, _browser, page = _browser_page(port)
     try:
+        _ensure_safe_page(page)
         elements = _visible_elements(page)
         current = validate_browser_action(proposal.to_payload(), elements)
         if (
