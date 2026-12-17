@@ -22,7 +22,8 @@ BLOCKED_TERMS = (
     "passcode", "verification code", "one-time code", "two-factor",
     "delete", "remove account", "close account", "unsubscribe",
     "change password", "reset password", "sign in", "log in", "logout",
-    "log out", "transfer money", "bank account",
+    "log out", "transfer money", "bank account", "account settings",
+    "security settings", "change email", "change username", "profile settings",
 )
 SENSITIVE_INPUT_TYPES = {"password", "email", "tel", "number", "hidden"}
 SENSITIVE_TEXT_MARKERS = (
@@ -101,11 +102,13 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
     label = str(element.get("label", "")).strip()
     text_label = str(element.get("text", "")).strip()
     placeholder = str(element.get("placeholder", "")).strip()
+    field_name = str(element.get("name", "")).strip()
+    autocomplete = str(element.get("autocomplete", "")).strip().lower()
     href = str(element.get("href", "")).strip()
     input_type = str(element.get("input_type", "")).lower()
     button_type = str(element.get("button_type", "")).lower()
     target = label or text_label or placeholder or f"{tag} element {element_id}"
-    safety_context = " ".join((label, text_label, placeholder, href))
+    safety_context = " ".join((label, text_label, placeholder, field_name, autocomplete, href))
     if _blocked(safety_context):
         raise BrowserActionError("This browser target appears sensitive or destructive and is blocked.")
 
@@ -132,7 +135,11 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
         )
         if not editable:
             raise BrowserActionError("Typing is limited to ordinary text and search fields.")
-        if input_type in SENSITIVE_INPUT_TYPES or _sensitive_text(safety_context):
+        if (
+            input_type in SENSITIVE_INPUT_TYPES
+            or autocomplete in {"username", "current-password", "new-password", "one-time-code", "cc-number", "cc-csc"}
+            or _sensitive_text(safety_context)
+        ):
             raise BrowserActionError("This field may contain private information and is blocked.")
         text_value = payload.get("text")
         if not isinstance(text_value, str) or not 1 <= len(text_value) <= 2000:
@@ -253,10 +260,12 @@ def _visible_elements(page) -> list[dict]:
           const text = (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 140);
           const label = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim().slice(0, 140);
           const placeholder = (el.getAttribute('placeholder') || '').trim().slice(0, 120);
+          const name = (el.getAttribute('name') || '').trim().slice(0, 100);
+          const autocomplete = (el.getAttribute('autocomplete') || '').trim().slice(0, 80);
           const href = tag === 'a' ? (el.href || '') : '';
           const buttonType = tag === 'button' ? (el.getAttribute('type') || 'submit').toLowerCase() : '';
           return {
-            id: index, tag, role, label, text, placeholder, href,
+            id: index, tag, role, label, text, placeholder, name, autocomplete, href,
             input_type: tag === 'input' ? type : '',
             button_type: buttonType,
             visible,
