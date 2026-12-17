@@ -8,3 +8,4 @@ workspace/
 logs/
 *.log
 .DS_Store
+edge_profile/
