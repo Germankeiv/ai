@@ -172,14 +172,22 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 9222) -> bool:
 
     Returns False if this assistant's debugging endpoint is already available.
     """
+    profile = Path(profile_dir).expanduser().resolve()
+    profile.mkdir(parents=True, exist_ok=True)
+    active_port_file = profile / "DevToolsActivePort"
     try:
         with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=0.5):
-            return False
+            recorded_port = active_port_file.read_text(encoding="utf-8").splitlines()[0].strip()
+            if recorded_port == str(port):
+                return False
+            raise BrowserActionError(
+                f"Port {port} is already used by another browser session. Close it or change browser_debugging_port in config.json."
+            )
+    except BrowserActionError:
+        raise
     except Exception:
         pass
     executable = _edge_executable()
-    profile = Path(profile_dir).expanduser().resolve()
-    profile.mkdir(parents=True, exist_ok=True)
     subprocess.Popen(
         [
             str(executable),
@@ -237,7 +245,7 @@ def _visible_elements(page) -> list[dict]:
             style.display !== 'none' && style.visibility !== 'hidden' &&
             Number(style.opacity || 1) > 0;
           const tag = el.tagName.toLowerCase();
-          const type = (el.getAttribute('type') || '').toLowerCase();
+          const type = (el.getAttribute('type') || (tag === 'input' ? 'text' : '')).toLowerCase();
           const role = (el.getAttribute('role') || '').toLowerCase();
           const text = (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 140);
           const label = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim().slice(0, 140);
