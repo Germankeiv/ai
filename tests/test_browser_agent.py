@@ -3,6 +3,7 @@ import unittest
 from browser_agent import (
     BrowserActionError,
     _ensure_safe_page,
+    validate_browser_goal,
     validate_browser_action,
 )
 
@@ -47,6 +48,12 @@ class BrowserActionValidationTests(unittest.TestCase):
                 "visible": True, "enabled": True,
             },
         ]
+
+    def test_rejects_disallowed_browser_goals(self):
+        for goal in ("", "purchase item", "x" * 1001):
+            with self.subTest(goal_length=len(goal)), self.assertRaises(BrowserActionError):
+                validate_browser_goal(goal)
+        self.assertEqual(validate_browser_goal("Search for algebra help"), "Search for algebra help")
 
     def test_validates_click_on_visible_button(self):
         result = validate_browser_action({
