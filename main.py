@@ -1,11 +1,12 @@
 from __future__ import annotations
 import json
 import sys
+import threading
 from pathlib import Path
 from PySide6.QtCore import QObject, QThread, Signal, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
-from ai_engine import AIEngineError, OllamaClient
+from ai_engine import AIEngineCancelled, AIEngineError, OllamaClient
 from permissions import PermissionPolicy
 
 ROOT = Path(__file__).resolve().parent
@@ -28,12 +29,18 @@ def load_config() -> dict:
 class ChatWorker(QThread):
     finished_text = Signal(str)
     failed = Signal(str)
+    cancelled = Signal()
     def __init__(self, client: OllamaClient, messages: list[dict[str,str]]):
         super().__init__()
         self.client, self.messages = client, messages
+        self.cancel_event = threading.Event()
+    def cancel(self):
+        self.cancel_event.set()
     def run(self):
         try:
-            self.finished_text.emit(self.client.chat(self.messages))
+            self.finished_text.emit(self.client.chat(self.messages, self.cancel_event))
+        except AIEngineCancelled:
+            self.cancelled.emit()
         except AIEngineError as exc:
             self.failed.emit(str(exc))
         except Exception as exc:
@@ -66,7 +73,7 @@ class MainWindow(QMainWindow):
         QLabel#title{color:#f7f8fc;font-size:25px;font-weight:700}
         QLabel#subtle{color:#91a0ba;font-size:11px}
         QScrollArea{border:1px solid #25334d;border-radius:13px;background:#101a2d}
-        QLabel.message{background:#17243a;border:1px solid #2a3b58;border-radius:12px;padding:12px;color:#eaf0fb}
+        QLabel#message{background:#17243a;border:1px solid #2a3b58;border-radius:12px;padding:12px;color:#eaf0fb}
         QLineEdit{background:#111c30;border:1px solid #31415e;border-radius:10px;padding:13px;color:#fff}
         QPushButton{background:#1b2a43;border:1px solid #354765;border-radius:10px;padding:11px 15px;color:#dce6f7;font-weight:600}
         QPushButton#send{background:#d9ad57;border:0;color:#17130a}
@@ -83,7 +90,7 @@ class MainWindow(QMainWindow):
         self.scroll.setWidget(self.chat_body); layout.addWidget(self.scroll,1)
         status_row=QHBoxLayout()
         self.status=QLabel("● Local chat ready · Computer controls are not enabled in this build"); self.status.setObjectName("subtle")
-        self.stop_button=QPushButton("Emergency stop"); self.stop_button.setObjectName("stop"); self.stop_button.clicked.connect(self.stop_response)
+        self.stop_button=QPushButton("Stop response"); self.stop_button.setObjectName("stop"); self.stop_button.clicked.connect(self.stop_response)
         status_row.addWidget(self.status,1); status_row.addWidget(self.stop_button); layout.addLayout(status_row)
         input_row=QHBoxLayout()
         self.entry=QLineEdit(); self.entry.setPlaceholderText("Ask your assistant…"); self.entry.returnPressed.connect(self.send_message)
@@ -102,22 +109,33 @@ class MainWindow(QMainWindow):
         text=self.entry.text().strip()
         if not text or (self.worker and self.worker.isRunning()): return
         self.entry.clear(); self.append_message("user",text); self.messages.append({"role":"user","content":text})
-        self.send_button.setDisabled(True); self.status.setText("● Thinking with your local model…")
+        self.send_button.setDisabled(True); self.stop_button.setDisabled(False); self.status.setText("● Thinking with your local model…")
         self.worker=ChatWorker(self.client,self.messages.copy())
-        self.worker.finished_text.connect(self.on_response); self.worker.failed.connect(self.on_error); self.worker.start()
+        self.worker.finished_text.connect(self.on_response); self.worker.failed.connect(self.on_error)
+        self.worker.cancelled.connect(self.on_cancelled); self.worker.finished.connect(self.on_worker_finished)
+        self.worker.start()
 
     def on_response(self,text:str):
         self.messages.append({"role":"assistant","content":text}); self.append_message("assistant",text)
-        self.status.setText("● Ready · Local model"); self.send_button.setDisabled(False); self.entry.setFocus()
+        self.status.setText("● Ready · Local model"); self.entry.setFocus()
 
     def on_error(self,message:str):
-        self.append_message("assistant",message); self.status.setText("● Model connection needs attention"); self.send_button.setDisabled(False)
+        self.append_message("assistant",message); self.status.setText("● Model connection needs attention")
+
+    def on_cancelled(self):
+        self.append_message("assistant","Response stopped."); self.status.setText("● Response stopped")
+
+    def on_worker_finished(self):
+        self.send_button.setDisabled(False)
+        self.stop_button.setDisabled(True)
 
     def stop_response(self):
         if self.worker and self.worker.isRunning():
-            self.status.setText("● Stop requested · waiting for the local request to return")
-            self.send_button.setDisabled(False)
-        else: self.status.setText("● Ready · no active task")
+            self.stop_button.setDisabled(True)
+            self.status.setText("● Stopping response…")
+            self.worker.cancel()
+        else:
+            self.status.setText("● Ready · no active response")
 
     def show_popup(self):
         self.show(); self.raise_(); self.activateWindow(); self.entry.setFocus()
