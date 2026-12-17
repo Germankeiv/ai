@@ -75,7 +75,7 @@ To publish the page with GitHub Pages, open Settings → Pages in the repository
 
 https://germankeiv.github.io/ai/
 
-## Troubleshooting
+## Tests\n\nRun the local safety-module tests with:\n\n    python -m unittest discover -s tests -v\n\nGitHub Actions runs the same tests on pushes and pull requests. These tests do not validate hardware-dependent voice, screen, or desktop automation features.\n\n## Troubleshooting
 
 - Cannot reach Ollama: Start the Ollama app and check that its local service is running.
 - Model not found: Run ollama pull MODEL_NAME, then ensure config.json uses that exact model name.
