@@ -2,6 +2,19 @@
 
 A Windows-first personal desktop assistant built in Python with local Ollama chat, editable memory, a restricted workspace, and optional screen vision.
 
+## Browser extension (Edge and Chrome)
+
+A no-Python, no-Ollama Rosetta Stone extension is available in `extension/`.
+
+1. Download and extract the repository ZIP.
+2. In Edge, open `edge://extensions`; in Chrome, open `chrome://extensions`.
+3. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted `extension` folder.
+4. Open a Rosetta Stone lesson. Click the GermanKeiv AI extension icon and select **Start automatic practice**.
+
+The first run downloads the Transformers.js runtime and a Qwen2.5 0.5B ONNX model from public hosting. The model is cached by the browser; this first download is several hundred MB and requires internet access. The extension is restricted to Rosetta Stone pages and attempts browser-local inference using WebGPU, with a CPU fallback. It does not require Python, Ollama, or an API key.
+
+This is an initial integration, not full Rosetta exercise coverage. It handles visible answer controls and ordinary text inputs; complex word tiles, drag-and-drop, matching, and audio/canvas exercises still need dedicated support. Speech synthesis may not be routed into Rosetta's microphone on every computer. Review `extension/README.md` for details. The extension has not yet been verified against a live Rosetta Stone lesson on every browser/device.
+
 ## Implemented
 
 - PySide6 desktop chat and optional Ctrl+Alt+Space hotkey.
