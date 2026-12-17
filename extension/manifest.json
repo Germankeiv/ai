@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "GermanKeiv AI — Rosetta Assistant",
+  "version": "1.0.0",
+  "description": "On-device AI assistance for Rosetta Stone lessons in Edge and Chrome.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://*.rosettastone.com/*",
+    "https://rosettastone.com/*",
+    "https://germankeiv.github.io/ai/*"
+  ],
+  "action": {
+    "default_title": "GermanKeiv AI",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.rosettastone.com/*",
+        "https://rosettastone.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
