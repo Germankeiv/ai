@@ -25,7 +25,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Rosetta Stone mode.
 - Packaged Windows installer.
 
-Screen vision lets the model inspect and describe what is visible. It does not yet click, type, or control other applications.
+Screen vision lets the model inspect and describe what is visible. The new desktop-action module can validate and preview a single proposed click, but it is not connected to the model/UI and cannot execute clicks, type, or control other applications.
 
 ## Requirements and setup
 
@@ -88,7 +88,7 @@ Run:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, and image encoding; they do not test a real Windows desktop capture, live Ollama response, or the native Windows approval dialog.
+GitHub Actions runs the test suite. Tests validate local memory, workspace path safety, approval-gated new-file creation, tool-call orchestration, screenshot encoding, and desktop click-proposal validation; they do not test a real Windows desktop capture, live Ollama response, or the native Windows approval dialog.
 
 ## Website
 
