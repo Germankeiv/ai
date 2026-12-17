@@ -37,7 +37,7 @@ class ReadOnlyAgentToolTests(unittest.TestCase):
 
     def test_tool_definitions_are_read_only(self):
         names = {item["function"]["name"] for item in self.agent.definitions()}
-        self.assertEqual(names, {"list_workspace", "read_workspace_file"})
+        self.assertEqual(names, {"list_workspace", "read_workspace_file", "propose_create_workspace_file"})
 
 
     def test_create_proposal_is_denied_without_approval(self):
