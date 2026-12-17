@@ -16,7 +16,7 @@ The first start loads Transformers.js and the Qwen2.5 0.5B Instruct ONNX model f
 
 ## Current limitations
 
-- This is an initial integration. It supports visible answer buttons and ordinary text fields; it does not yet handle every Rosetta exercise type (drag-and-drop, matching grids, audio waveform tasks, canvas interactions, or complex word tiles).
+- The lesson scanner now checks semantic controls, text fields, open shadow roots, and same-origin embedded lesson frames. It uses the model-selected control index to reduce missed clicks and fills ordinary text inputs, textareas, and editable text regions. It still cannot guarantee support for every Rosetta exercise type (especially drag-and-drop, matching grids, audio waveform tasks, canvas interactions, or complex word tiles).
 - The model may misunderstand a question. It pauses below its confidence threshold and never claims a lesson is complete unless it identifies a completion state.
 - Browser speech synthesis speaks Spanish through the computer's audio output. Rosetta Stone's microphone may not hear that output on every device; operating-system audio routing/headset setup may be needed. This extension does not bypass microphone permissions.
 - Model/runtime downloads come from third-party public hosting. Review their terms and model license before redistribution. The extension source itself does not bundle the model.
