@@ -14,7 +14,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Workspace path traversal protection and no-overwrite file creation.
 - **Optional screen vision:** when the checkbox is enabled, one screenshot is captured when you send each message and attached to that request for a local Ollama vision model.
 - **Screen-based click suggestions:** enter a goal and choose “Suggest a click from screen”; the local vision model inspects one screenshot and can display one coordinate-bounded click proposal with a screenshot preview.
-- **Controlled Edge browser actions:** launch a separate visible Edge profile, ask the local model for one browser action, and approve the exact target and text before it clicks a visible link/non-submit button or types into a normal text/search field or textarea.
+- **Controlled Edge browser actions:** launch a separate visible Edge profile, ask the local model for one browser action, and approve the exact target and text before it clicks a visible link/non-submit button, types into a normal text/search field or textarea, or presses Enter in a verified search field.
 - Browser actions re-inspect the page before execution and reject stale targets, form-submit controls, credential-related fields/text, purchase/payment controls, destructive/account-security actions, and restricted or age-sensitive content. No webpage JavaScript is run from model output.
 - Screenshot image resizing and in-memory encoding; screenshots are not written to disk.
 - Automated tests for memory, workspace safety, and screenshot encoding.
@@ -60,7 +60,7 @@ Screen vision lets the model inspect and describe what is visible. The “Sugges
 - Close private windows and hide sensitive information before enabling screen vision.
 - The default vision model is `llava:7b`. If it is missing, Ollama will report the model-not-found error; download it using the command above.
 - Browser actions inspect visible interactive labels only; form values and link query strings are not sent to the local model.
-- Browser actions are one at a time and require a fresh approval dialog. The app never submits forms, enters credential-related data, or handles purchases/payments or restricted age-sensitive content.
+- Browser actions are one at a time and require a fresh approval dialog. The app does not submit ordinary forms, enter credential-related data, or handle purchases/payments or restricted age-sensitive content; the only submission-like action is an approved Enter key on a verified search field.
 
 ## Memory and workspace
 
