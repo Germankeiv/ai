@@ -29,7 +29,7 @@ SENSITIVE_INPUT_TYPES = {"password", "email", "tel", "number", "hidden"}
 SENSITIVE_TEXT_MARKERS = (
     "password", "passcode", "verification code", "one-time code",
     "security code", "credit card", "debit card", "cvv", "bank account",
-    "social security", "ssn", "api key", "access token",
+    "social security", "ssn", "api key", "access token", "email", "username",
 )
 
 
@@ -47,6 +47,10 @@ class BrowserActionProposal:
     tag: str = ""
     role: str = ""
     placeholder: str = ""
+    name: str = ""
+    autocomplete: str = ""
+    input_type: str = ""
+    button_type: str = ""
     href: str = ""
 
     def preview_text(self) -> str:
@@ -156,6 +160,10 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
         tag=tag,
         role=role,
         placeholder=placeholder,
+        name=field_name,
+        autocomplete=autocomplete,
+        input_type=input_type,
+        button_type=button_type,
         href=href,
     )
 
@@ -238,7 +246,14 @@ def _browser_page(port: int):
         if not pages:
             page = contexts[0].new_page()
         else:
-            page = pages[-1]
+            visible_pages = []
+            for candidate in pages:
+                try:
+                    if candidate.evaluate("document.visibilityState") == "visible":
+                        visible_pages.append(candidate)
+                except Exception:
+                    continue
+            page = visible_pages[-1] if visible_pages else pages[-1]
         yield_page = page
         return playwright, browser, yield_page
     except Exception:
@@ -258,7 +273,8 @@ def _visible_elements(page) -> list[dict]:
           const type = (el.getAttribute('type') || (tag === 'input' ? 'text' : '')).toLowerCase();
           const role = (el.getAttribute('role') || '').toLowerCase();
           const text = (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 140);
-          const label = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim().slice(0, 140);
+          const associatedLabel = el.labels ? Array.from(el.labels).map(item => item.innerText || item.textContent || '').join(' ') : (el.closest('label')?.innerText || '');
+          const label = (el.getAttribute('aria-label') || el.getAttribute('title') || associatedLabel || '').trim().replace(/\\s+/g, ' ').slice(0, 140);
           const placeholder = (el.getAttribute('placeholder') || '').trim().slice(0, 120);
           const name = (el.getAttribute('name') || '').trim().slice(0, 100);
           const autocomplete = (el.getAttribute('autocomplete') || '').trim().slice(0, 80);
@@ -297,6 +313,10 @@ def execute_browser_action(proposal: BrowserActionProposal, port: int = 9222) ->
             current.tag != proposal.tag
             or current.role != proposal.role
             or current.placeholder != proposal.placeholder
+            or current.name != proposal.name
+            or current.autocomplete != proposal.autocomplete
+            or current.input_type != proposal.input_type
+            or current.button_type != proposal.button_type
             or current.href != proposal.href
             or current.target != proposal.target
         ):
