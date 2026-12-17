@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import threading
+import webbrowser
 from pathlib import Path
 
 import requests
@@ -236,4 +237,5 @@ def create_file():
 if __name__ == "__main__":
     print("GermanKeiv AI browser interface: http://127.0.0.1:8765")
     print("Local-only server. Keep this terminal window open while using the browser app.")
+    threading.Timer(1.2, lambda: webbrowser.open("http://127.0.0.1:8765")).start()
     app.run(host="127.0.0.1", port=8765, debug=False, threaded=True, use_reloader=False)
