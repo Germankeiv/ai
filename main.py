@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import base64
 import json
 import sys
 import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QMainWindow, QMessageBox, QPushButton, QPlainTextEdit, QScrollArea,
@@ -16,8 +17,9 @@ from PySide6.QtWidgets import (
 from ai_engine import AIEngineCancelled, AIEngineError, OllamaClient
 from memory_store import MemoryStore, MemoryStoreError
 from workspace_tools import WorkspaceTools, WorkspaceError
-from screen_vision import ScreenCaptureError, capture_screen_base64
+from screen_vision import ScreenCaptureError, capture_screen_base64, capture_screen_snapshot
 from agent_tools import ReadOnlyWorkspaceAgent
+from desktop_actions import DesktopProposalError, validate_click_proposal
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
@@ -105,6 +107,54 @@ class ChatWorker(QThread):
             self.failed.emit(str(exc))
         except Exception as exc:
             self.failed.emit(f"Unexpected error: {exc}")
+
+
+class ClickSuggestionWorker(QThread):
+    suggestion_ready = Signal(object)
+    failed = Signal(str)
+    status_text = Signal(str)
+
+    def __init__(self, client: OllamaClient, vision_model: str, max_dimension: int):
+        super().__init__()
+        self.client = client
+        self.vision_model = vision_model
+        self.max_dimension = max_dimension
+
+    def run(self):
+        try:
+            self.status_text.emit("Capturing one screenshot for a click suggestion…")
+            image, width, height = capture_screen_snapshot(max_dimension=self.max_dimension)
+            prompt = (
+                "Inspect this screenshot and suggest ONE click only if there is a clearly visible, "
+                "unambiguous interface target. Do not infer hidden controls. Coordinates must be "
+                "pixels measured from the TOP-LEFT of the attached image, whose dimensions are "
+                f"{width} by {height}. Return only a JSON object with exactly these keys: "
+                '{"action":"click","x":123,"y":456,"target":"short visible target label",'
+                '"reason":"why this target matches the request"}. '
+                "The user has not asked you to perform the click. This is a proposal only. "
+                "If no safe, clearly identifiable target can be found, return "
+                '{"action":"none","reason":"why no reliable target is visible"}.'
+            )
+            self.status_text.emit(f"Analyzing screenshot with {self.vision_model}…")
+            answer = self.client.chat(
+                [{"role": "user", "content": prompt, "images": [image]}],
+                model=self.vision_model,
+            )
+            try:
+                payload = json.loads(answer)
+            except (TypeError, ValueError) as exc:
+                raise AIEngineError("The vision model did not return valid JSON. Try again or use a clearer screenshot.") from exc
+            if isinstance(payload, dict) and payload.get("action") == "none":
+                reason = payload.get("reason", "The model could not identify a reliable target.")
+                if not isinstance(reason, str):
+                    reason = "The model could not identify a reliable target."
+                raise AIEngineError(f"No click suggestion: {reason[:300]}")
+            proposal = validate_click_proposal(payload, screen_width=width, screen_height=height)
+            self.suggestion_ready.emit({"proposal": proposal, "image": image, "width": width, "height": height})
+        except (AIEngineError, ScreenCaptureError, DesktopProposalError) as exc:
+            self.failed.emit(str(exc))
+        except Exception as exc:
+            self.failed.emit(f"Could not create a click suggestion: {exc}")
 
 
 class HotkeyBridge(QObject):
@@ -268,6 +318,7 @@ class MainWindow(QMainWindow):
         self.agent_tools = ReadOnlyWorkspaceAgent(self.workspace)
         self.messages = []
         self.worker = None
+        self.click_worker = None
         self.setWindowTitle("GermanKeiv AI")
         self.resize(800, 660)
         self.setMinimumSize(560, 460)
@@ -330,10 +381,13 @@ class MainWindow(QMainWindow):
         toolbar = QHBoxLayout()
         memory_button = QPushButton("Memory")
         workspace_button = QPushButton("Workspace files")
+        self.suggest_button = QPushButton("Suggest a click from screen")
         memory_button.clicked.connect(self.open_memory)
         workspace_button.clicked.connect(self.open_workspace)
+        self.suggest_button.clicked.connect(self.suggest_screen_click)
         toolbar.addWidget(memory_button)
         toolbar.addWidget(workspace_button)
+        toolbar.addWidget(self.suggest_button)
         toolbar.addStretch(1)
         layout.addLayout(toolbar)
 
@@ -402,7 +456,7 @@ class MainWindow(QMainWindow):
 
     def send_message(self):
         text = self.entry.text().strip()
-        if not text or (self.worker and self.worker.isRunning()):
+        if not text or (self.worker and self.worker.isRunning()) or (self.click_worker and self.click_worker.isRunning()):
             return
         if len(self.messages) == 1:
             self.reset_conversation()
@@ -413,6 +467,7 @@ class MainWindow(QMainWindow):
         if capture:
             self.append_message("assistant", "[Screen vision enabled: one screenshot will be captured for this message and sent to your local vision model.]")
         self.send_button.setDisabled(True)
+        self.suggest_button.setDisabled(True)
         self.stop_button.setDisabled(False)
         self.status.setText("Preparing one-time screenshot…" if capture else "Thinking with your local model…")
         self.worker = ChatWorker(
@@ -430,6 +485,60 @@ class MainWindow(QMainWindow):
         self.worker.cancelled.connect(self.on_cancelled)
         self.worker.finished.connect(self.on_worker_finished)
         self.worker.start()
+
+    def suggest_screen_click(self):
+        if (self.worker and self.worker.isRunning()) or (self.click_worker and self.click_worker.isRunning()):
+            return
+        self.suggest_button.setDisabled(True)
+        self.send_button.setDisabled(True)
+        self.status.setText("Preparing a one-time screen analysis…")
+        self.click_worker = ClickSuggestionWorker(
+            self.client,
+            self.config.get("vision_model", "llava:7b"),
+            int(self.config.get("screenshot_max_dimension", 1600)),
+        )
+        self.click_worker.status_text.connect(self.status.setText)
+        self.click_worker.suggestion_ready.connect(self.show_click_suggestion)
+        self.click_worker.failed.connect(self.on_click_suggestion_error)
+        self.click_worker.finished.connect(self.on_click_suggestion_finished)
+        self.click_worker.start()
+
+    def show_click_suggestion(self, result: dict):
+        proposal = result["proposal"]
+        preview = QDialog(self)
+        preview.setWindowTitle("Screen click suggestion — review only")
+        preview.resize(760, 680)
+        layout = QVBoxLayout(preview)
+        heading = QLabel("The AI identified a possible target. Review the screenshot and coordinates.")
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        image_label = QLabel()
+        pixmap = QPixmap()
+        pixmap.loadFromData(base64.b64decode(result["image"]))
+        image_label.setPixmap(pixmap.scaled(720, 430, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        image_label.setAlignment(Qt.AlignCenter)
+        layout.addWidget(image_label, 1)
+        details = QLabel(proposal.preview_text())
+        details.setWordWrap(True)
+        layout.addWidget(details)
+        warning = QLabel("Proposal only: no mouse movement or click has occurred. Coordinates refer to the displayed screenshot, not a guaranteed live desktop position.")
+        warning.setWordWrap(True)
+        warning.setObjectName("subtle")
+        layout.addWidget(warning)
+        close = QPushButton("Close")
+        close.clicked.connect(preview.accept)
+        layout.addWidget(close)
+        preview.exec()
+
+    def on_click_suggestion_error(self, message: str):
+        QMessageBox.information(self, "No reliable click suggestion", message)
+        self.status.setText("● Screen suggestion unavailable")
+
+    def on_click_suggestion_finished(self):
+        self.suggest_button.setDisabled(False)
+        self.send_button.setDisabled(False)
+        if not (self.worker and self.worker.isRunning()):
+            self.status.setText("● Ready · Local model")
 
     def handle_tool_approval(self, request: dict):
         dialog = QDialog(self)
@@ -482,6 +591,7 @@ class MainWindow(QMainWindow):
 
     def on_worker_finished(self):
         self.send_button.setDisabled(False)
+        self.suggest_button.setDisabled(False)
         self.stop_button.setDisabled(True)
 
     def stop_response(self):
