@@ -14,7 +14,6 @@ from typing import Any
 from urllib.request import urlopen
 
 
-CDP_URL = "http://127.0.0.1:9222"
 ELEMENT_SELECTOR = "a,button,input,textarea,[role='button'],[role='link']"
 BLOCKED_TERMS = (
     "purchase", "buy now", "checkout", "payment", "pay now", "billing",
@@ -227,6 +226,60 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 9222) -> bool:
                 return True
         except Exception:
             time.sleep(0.25)
+    raise BrowserActionError("Edge did not start its local control endpoint. Close the new Edge window and try again.")
+
+
+def launch_controlled_edge(profile_dir: str | Path, port: int = 0) -> int:
+    """Launch or reconnect to a separate visible Edge profile on a loopback port.
+
+    Port zero asks Edge to choose an available ephemeral port and write it to
+    DevToolsActivePort in this dedicated profile directory.
+    """
+    if port != 0:
+        raise BrowserActionError("The controlled Edge session uses an automatically selected local port. Set browser_debugging_port to 0.")
+    profile = Path(profile_dir).expanduser().resolve()
+    profile.mkdir(parents=True, exist_ok=True)
+    active_port_file = profile / "DevToolsActivePort"
+
+    if active_port_file.is_file():
+        try:
+            recorded_port = int(active_port_file.read_text(encoding="utf-8").splitlines()[0].strip())
+            if 1 <= recorded_port <= 65535:
+                with urlopen(f"http://127.0.0.1:{recorded_port}/json/version", timeout=0.5):
+                    return recorded_port
+        except (OSError, ValueError, IndexError):
+            pass
+        try:
+            active_port_file.unlink()
+        except OSError:
+            raise BrowserActionError("The old Edge session could not be checked. Close its controlled Edge window and try again.")
+
+    executable = _edge_executable()
+    subprocess.Popen(
+        [
+            str(executable),
+            "--remote-debugging-port=0",
+            "--remote-debugging-address=127.0.0.1",
+            f"--user-data-dir={profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "about:blank",
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+    )
+    for _ in range(60):
+        try:
+            lines = active_port_file.read_text(encoding="utf-8").splitlines()
+            chosen_port = int(lines[0].strip())
+            if 1 <= chosen_port <= 65535:
+                with urlopen(f"http://127.0.0.1:{chosen_port}/json/version", timeout=0.5):
+                    return chosen_port
+        except (OSError, ValueError, IndexError):
+            pass
+        time.sleep(0.25)
     raise BrowserActionError("Edge did not start its local control endpoint. Close the new Edge window and try again.")
 
 
