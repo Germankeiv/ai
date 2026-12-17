@@ -36,6 +36,7 @@ DEFAULT_CONFIG = {
     "memory_file": "memory.json",
     "request_timeout_seconds": 180,
     "screenshot_max_dimension": 1600,
+    "browser_debugging_port": 0,
 }
 
 
@@ -420,6 +421,7 @@ class MainWindow(QMainWindow):
         self.click_worker = None
         self.browser_worker = None
         self.browser_action_worker = None
+        self.browser_port = None
         self.setWindowTitle("GermanKeiv AI")
         self.resize(800, 660)
         self.setMinimumSize(560, 460)
@@ -672,24 +674,24 @@ class MainWindow(QMainWindow):
 
     def open_controlled_browser(self):
         try:
-            started = launch_controlled_edge(ROOT / "edge_profile", int(self.config.get("browser_debugging_port", 9222)))
+            self.browser_port = launch_controlled_edge(ROOT / "edge_profile", int(self.config.get("browser_debugging_port", 0)))
         except BrowserActionError as exc:
             QMessageBox.warning(self, "Could not open controlled Edge", str(exc))
             return
-        if started:
-            QMessageBox.information(
-                self, "Controlled Edge is ready",
-                "A separate Edge window has opened. Use that window for browser tasks. "
-                "Your regular Edge profile is not connected. Keep private information out of this profile.",
-            )
-        else:
-            QMessageBox.information(self, "Controlled Edge", "The controlled Edge session is already running.")
+        QMessageBox.information(
+            self, "Controlled Edge is ready",
+            "Use the separate Edge window for browser tasks. Your regular Edge profile is not connected. "
+            "Keep private information out of this profile.",
+        )
         self.status.setText("● Controlled Edge ready")
 
     def start_browser_task(self):
         if any(worker and worker.isRunning() for worker in (
             self.worker, self.click_worker, self.browser_worker, self.browser_action_worker
         )):
+            return
+        if self.browser_port is None:
+            QMessageBox.information(self, "Open controlled Edge first", "Select Open controlled Edge, then navigate to the page you want the assistant to use.")
             return
         user_goal = self.entry.text().strip()
         if not user_goal:
@@ -703,7 +705,7 @@ class MainWindow(QMainWindow):
         self.status.setText("Inspecting controlled Edge…")
         self.browser_worker = BrowserTaskWorker(
             self.client, user_goal,
-            int(self.config.get("browser_debugging_port", 9222)),
+            self.browser_port,
         )
         self.browser_worker.status_text.connect(self.status.setText)
         self.browser_worker.proposal_ready.connect(self.show_browser_proposal)
@@ -745,7 +747,7 @@ class MainWindow(QMainWindow):
             self.status.setText("● Browser action cancelled")
             return
         self.browser_action_worker = BrowserActionWorker(
-            proposal, int(self.config.get("browser_debugging_port", 9222))
+            proposal, self.browser_port
         )
         self.browser_action_worker.completed_text.connect(self.on_browser_action_complete)
         self.browser_action_worker.failed.connect(self.on_browser_error)
