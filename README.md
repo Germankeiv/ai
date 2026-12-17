@@ -103,3 +103,18 @@ GitHub Actions runs the test suite. Tests validate local memory, workspace path 
 https://germankeiv.github.io/ai/
 
 The website offers the Python source ZIP and a separate official Ollama for Windows download link. Ollama is not bundled. The desktop app creates a Start Menu shortcut; users can pin it to the taskbar through Windows Start.
+
+
+## Browser version (new)
+
+You can use GermanKeiv AI in Microsoft Edge instead of the PySide6 desktop window. This is a **local browser app**, not a public cloud chatbot: the page is served only from your own computer at `http://127.0.0.1:8765`, and the Python service connects to your local Ollama installation.
+
+1. Install Python 3.11+ and Ollama if you have not already.
+2. Download the repository ZIP and extract it.
+3. Double-click `start_web.bat`. It creates a virtual environment, installs requirements, opens Edge, and starts the local service.
+4. Keep the command window open while using the browser tab. Close it to stop the local service.
+5. If the model is missing, select **Install / download model** in the browser. The download starts only after you click it.
+
+The browser interface currently includes local Ollama chat, mode selection, browser speech input/output (where supported by Edge), optional one-time screen capture, local memory management, and restricted workspace file reading/creation. The service binds to localhost only. Screen capture is off by default. New workspace files require confirmation and existing files cannot be overwritten.
+
+**Important capability boundary:** a website cannot silently control Windows, inspect other applications, or access arbitrary files. The browser UI therefore uses a local Python service for explicitly enabled capabilities. The current browser build is not yet feature-complete against the entire project specification: continuous wake-word listening, full Windows mouse/keyboard control, integrated multi-step browser-agent approvals, full Rosetta Stone exercise integration, unrestricted file operations, and the complete coding/research automation pipeline remain future work. Do not treat the mode buttons as proof those unfinished capabilities exist.
