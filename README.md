@@ -1,28 +1,36 @@
 # GermanKeiv AI
 
-A Windows-first personal desktop assistant. The long-term goal is a hotkey-driven assistant that can chat, understand the screen, use approved computer tools, work with files, browse, speak, and support Spanish learning.
+A Windows-first personal desktop assistant built in Python, with local Ollama chat, a keyboard popup, editable local memory, and a restricted workspace.
 
-## Current build status
+## Current status
 
-This is the beginning of the Python desktop application, not a finished autonomous agent.
+This is an actively developed foundation, not yet the complete autonomous assistant described in the project specification.
 
-Implemented in this first slice:
-- PySide6 desktop chat window.
+### Implemented
+
+- PySide6 desktop chat interface with a dark navy, gold, and blue theme.
 - Optional global hotkey: Ctrl+Alt+Space.
-- Local Ollama chat connection; no paid API key is required for this mode.
-- Central permission policy for future tools.
-- Dedicated workspace path guard.
-- Simple project download page (index.html).
+- Local Ollama chat; no paid cloud API key is required for this mode.
+- Stop-response control.
+- Local memory window: add, view, refresh, and forget saved notes.
+- Saved memory context is included in new model requests.
+- Restricted workspace window: list files, read supported text/source files, create folders, and create new text/source files.
+- Workspace tools prevent path traversal and do not overwrite existing files.
+- Basic tests for memory persistence, sensitive-text rejection, workspace reads/writes, no-overwrite behavior, and path traversal.
+- GitHub Actions runs the safety-module tests on pushes and pull requests.
 
-Not implemented yet:
-- Screen interpretation and screenshot controls.
-- Mouse/keyboard task execution.
+### Not implemented yet
+
+- AI-directed tool calling or autonomous task planning.
+- Screen capture and image understanding.
+- Mouse and keyboard control.
 - Browser automation.
-- Speech recognition and speech output.
+- Speech recognition, wake word, and text-to-speech.
 - Rosetta Stone mode.
-- Long-term memory UI.
-- Coding and file-management agents.
+- Dedicated coding/research agents.
 - Packaged Windows installer.
+
+The assistant must not claim these unfinished features work.
 
 ## Requirements
 
@@ -33,17 +41,28 @@ Not implemented yet:
 
 ## Install
 
-1. Install Python 3.11+ and enable Add Python to PATH.
+1. Install Python 3.11+ and enable **Add Python to PATH**.
 2. Install and start Ollama.
 3. Open a terminal in this folder and download a model, for example:
 
+   ```powershell
    ollama pull qwen2.5:7b
+   ```
 
-   If that model is too large for your computer, choose a smaller model in Ollama and change the model value in config.json.
+   If that model is too large for your computer, use a smaller model and update the model value in config.json.
 4. Double-click run.bat. The first launch creates a virtual environment and installs dependencies.
 5. Use Ctrl+Alt+Space to bring the window forward.
 
-The app connects only to the local Ollama service at http://127.0.0.1:11434 by default. It does not send chat messages to a paid cloud API.
+The default Ollama endpoint is http://127.0.0.1:11434. Chat requests go to that local service.
+
+## Memory and workspace
+
+- Use **Memory** in the app to add, view, and remove notes.
+- Memory is stored locally in memory.json. Do not save passwords, tokens, payment details, or other sensitive information.
+- Use **Workspace files** to list, read, create folders, and create new supported text/source files.
+- Workspace paths are relative to the configured workspace folder.
+- The workspace writer refuses to overwrite existing files and does not provide delete functionality.
+- The app's current UI does not yet let the model invoke these tools automatically; the user operates them directly.
 
 ## Configuration
 
@@ -51,44 +70,51 @@ On first launch, config.json is created from config.example.json.
 
 - ollama_url: local Ollama address.
 - model: installed Ollama model name.
-- hotkey: displayed hotkey setting. The first build currently registers Ctrl+Alt+Space.
-- workspace: folder reserved for future controlled file tools.
+- hotkey: displayed hotkey. This build registers Ctrl+Alt+Space.
+- workspace: folder used by workspace tools.
+- memory_file: local JSON memory filename.
 - request_timeout_seconds: local model request timeout.
 
 ## Safety model
 
-The intended assistant is capable, but it is not designed to run invisibly or with unrestricted administrator privileges.
+- Purchases, payments, and money transfers are not implemented and must remain unavailable.
+- Sending messages, publishing, installing software, changing system settings, and destructive file changes require explicit approval in the permission policy.
+- The current workspace writer only creates new files; it cannot overwrite or delete.
+- The app should run as a normal Windows user, not as administrator.
+- Future screen, microphone, browser, and computer-control features must have visible controls and an emergency stop.
 
-- Purchases, payments, and money transfers are blocked.
-- Sending messages, publishing, installing software, changing system settings, destructive file changes, and computer input require explicit approval in the permission policy.
-- File tools must stay inside the dedicated workspace unless a separate approved workflow is designed.
-- The application should run as a normal Windows user.
-- Future computer-use tools must have visible activity, an emergency stop, and independent controls for screen, microphone, and input access.
+## Tests
 
-The current build is chat-only. It does not yet control the mouse, keyboard, browser, or files. The interface does not pretend otherwise.
+Run the local tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the same test suite. These tests cover the local memory and workspace modules; they do not validate Windows GUI behavior or hardware-dependent features.
 
 ## Website
 
-The root index.html is the simple project download page. Its Python ZIP button downloads the current main branch source archive. A Windows installer should replace or supplement that link after a release has been built and tested.
-
-To publish the page with GitHub Pages, open Settings → Pages in the repository and set the Build and deployment source to **GitHub Actions**. The workflow in .github/workflows/pages.yml will then deploy the page. The first automatic setup attempt could not enable Pages from the workflow, so this one-time repository setting must be enabled manually. After that, the page will be available at:
+The download page is deployed with GitHub Pages:
 
 https://germankeiv.github.io/ai/
 
-## Tests\n\nRun the local safety-module tests with:\n\n    python -m unittest discover -s tests -v\n\nGitHub Actions runs the same tests on pushes and pull requests. These tests do not validate hardware-dependent voice, screen, or desktop automation features.\n\n## Troubleshooting
+The Download button provides the current Python source ZIP, not a compiled Windows installer.
 
-- Cannot reach Ollama: Start the Ollama app and check that its local service is running.
-- Model not found: Run ollama pull MODEL_NAME, then ensure config.json uses that exact model name.
-- Hotkey unavailable: Keep the app open and use its window directly. Some Windows environments restrict global keyboard hooks.
-- Slow responses: Local model speed depends on your CPU, memory, and GPU. Try a smaller model.
+## Troubleshooting
+
+- **Cannot reach Ollama:** Start Ollama and check that its local service is running.
+- **Model not found:** Run `ollama pull MODEL_NAME`, then use that exact name in config.json.
+- **Hotkey unavailable:** Use the app window directly; some Windows environments restrict global keyboard hooks.
+- **Slow responses:** Local model speed depends on CPU, memory, and GPU. Try a smaller model.
+- **Memory won't save:** Check that the app folder is writable and that the note does not contain credentials or payment-card-like number strings.
 
 ## Development roadmap
 
-1. Stable hotkey popup and local chat.
-2. Visible task planner and approval queue.
-3. Read-only screen capture and screen understanding.
-4. Workspace-limited file tools.
-5. Approved mouse/keyboard and browser tools.
-6. Voice input/output and wake-word controls.
-7. Rosetta Stone learning mode.
-8. Memory controls, coding mode, tests, and Windows packaging.
+1. Complete the local chat, memory, and workspace foundation.
+2. Add visible task planning and permission prompts.
+3. Add user-triggered screen capture and optional local vision analysis.
+4. Add carefully scoped browser and computer-control tools with approval and emergency stop.
+5. Add voice input/output with independent privacy controls.
+6. Build the Rosetta Stone learning mode.
+7. Add coding/research workflows, broader tests, and Windows packaging.
