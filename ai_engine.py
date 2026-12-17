@@ -5,14 +5,11 @@ import json
 import threading
 import requests
 
-
 class AIEngineError(RuntimeError):
     pass
 
-
 class AIEngineCancelled(AIEngineError):
     pass
-
 
 class OllamaClient:
     def __init__(self, base_url: str, model: str, timeout: int = 120):
@@ -20,14 +17,13 @@ class OllamaClient:
         self.model = model
         self.timeout = timeout
 
-    def chat(self, messages: Iterable[dict[str, str]], cancel_event: threading.Event | None = None) -> str:
-        payload = {"model": self.model, "messages": list(messages), "stream": True}
+    def chat(self, messages: Iterable[dict], cancel_event: threading.Event | None = None, *, model: str | None = None) -> str:
+        selected_model = model or self.model
+        payload = {"model": selected_model, "messages": list(messages), "stream": True}
         try:
             response = requests.post(
-                f"{self.base_url}/api/chat",
-                json=payload,
-                timeout=(10, self.timeout),
-                stream=True,
+                f"{self.base_url}/api/chat", json=payload,
+                timeout=(10, self.timeout), stream=True,
             )
         except requests.ConnectionError as exc:
             raise AIEngineError("Cannot reach Ollama. Install and start Ollama, then download a model.") from exc
@@ -36,7 +32,7 @@ class OllamaClient:
 
         if response.status_code == 404:
             response.close()
-            raise AIEngineError(f"Model '{self.model}' was not found. Run: ollama pull {self.model}")
+            raise AIEngineError(f"Model '{selected_model}' was not found. Run: ollama pull {selected_model}")
 
         pieces: list[str] = []
         try:
@@ -57,7 +53,10 @@ class OllamaClient:
                     break
             if cancel_event and cancel_event.is_set():
                 raise AIEngineCancelled("Response stopped.")
-            return "".join(pieces).strip()
+            answer = "".join(pieces).strip()
+            if not answer:
+                raise AIEngineError("The local model returned an empty response.")
+            return answer
         except requests.HTTPError as exc:
             detail = response.text[:500] if response.text else str(exc)
             raise AIEngineError(f"Ollama returned an error: {detail}") from exc
