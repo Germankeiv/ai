@@ -99,6 +99,18 @@ class BrowserActionValidationTests(unittest.TestCase):
                     "target": "Target", "reason": "The user asked for it.",
                 }, self.elements)
 
+    def test_allows_enter_only_on_search_fields(self):
+        result = validate_browser_action({
+            "action": "submit_search", "element_id": 1,
+            "target": "Search the web", "reason": "The user explicitly asked to run this search.",
+        }, self.elements)
+        self.assertEqual(result.action, "submit_search")
+        with self.assertRaises(BrowserActionError):
+            validate_browser_action({
+                "action": "submit_search", "element_id": 5,
+                "target": "Your name", "reason": "The user asked to continue.",
+            }, self.elements)
+
     def test_blocks_form_submission(self):
         with self.assertRaises(BrowserActionError):
             validate_browser_action({
