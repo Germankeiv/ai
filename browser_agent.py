@@ -177,16 +177,19 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 9222) -> bool:
     active_port_file = profile / "DevToolsActivePort"
     try:
         with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=0.5):
-            recorded_port = active_port_file.read_text(encoding="utf-8").splitlines()[0].strip()
-            if recorded_port == str(port):
-                return False
-            raise BrowserActionError(
-                f"Port {port} is already used by another browser session. Close it or change browser_debugging_port in config.json."
-            )
-    except BrowserActionError:
-        raise
+            endpoint_is_running = True
     except Exception:
-        pass
+        endpoint_is_running = False
+    if endpoint_is_running:
+        try:
+            recorded_port = active_port_file.read_text(encoding="utf-8").splitlines()[0].strip()
+        except (OSError, IndexError):
+            recorded_port = ""
+        if recorded_port == str(port):
+            return False
+        raise BrowserActionError(
+            f"Port {port} is already used by another browser session. Close it or change browser_debugging_port in config.json."
+        )
     executable = _edge_executable()
     subprocess.Popen(
         [
