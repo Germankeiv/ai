@@ -71,7 +71,7 @@ The current build is chat-only. It does not yet control the mouse, keyboard, bro
 
 The root index.html is the simple project download page. Its Python ZIP button downloads the current main branch source archive. A Windows installer should replace or supplement that link after a release has been built and tested.
 
-To publish the page with GitHub Pages, open Settings → Pages in the repository and choose Deploy from a branch, then select main and / (root). The page will then be available at:
+To publish the page with GitHub Pages, open Settings → Pages in the repository and set the Build and deployment source to **GitHub Actions**. The workflow in .github/workflows/pages.yml will then deploy the page. The first automatic setup attempt could not enable Pages from the workflow, so this one-time repository setting must be enabled manually. After that, the page will be available at:
 
 https://germankeiv.github.io/ai/
 
