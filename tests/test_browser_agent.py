@@ -2,6 +2,7 @@ import unittest
 
 from browser_agent import (
     BrowserActionError,
+    _ensure_safe_page,
     validate_browser_action,
 )
 
@@ -123,6 +124,27 @@ class BrowserActionValidationTests(unittest.TestCase):
                 "target": "Your name", "text": "my password is secret",
                 "reason": "The user asked to enter text.",
             }, self.elements)
+
+    def test_blocks_checkout_and_payment_pages(self):
+        class FakeLocator:
+            def __init__(self, text):
+                self.text = text
+            def inner_text(self, timeout=None):
+                return self.text
+
+        class FakePage:
+            url = "https://example.test/cart"
+            def __init__(self, title, body):
+                self._title = title
+                self._body = body
+            def title(self):
+                return self._title
+            def locator(self, selector):
+                return FakeLocator(self._body)
+
+        with self.assertRaises(BrowserActionError):
+            _ensure_safe_page(FakePage("Shopping", "Your order summary and payment details"))
+        _ensure_safe_page(FakePage("Documentation", "Welcome to the help page."))
 
     def test_requires_reason_and_bounded_text(self):
         for reason, text in (("", "hello"), ("Because", "x" * 2001)):
