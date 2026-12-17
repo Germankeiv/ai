@@ -1,0 +1,30 @@
+# GermanKeiv AI — Edge / Chrome extension
+
+This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limited to Rosetta Stone pages and does not need Python, Ollama, or an API key.
+
+## Install (unpacked)
+
+1. Download the repository ZIP and extract it.
+2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome.
+3. Turn on **Developer mode**.
+4. Choose **Load unpacked** and select the repository's `extension` folder.
+5. Open a Rosetta Stone lesson, then click the GermanKeiv AI extension icon and choose **Start automatic practice**. A small panel also appears on the lesson page.
+
+## First model download
+
+The first start loads Transformers.js and the Qwen2.5 0.5B Instruct ONNX model from public CDNs/model hosting. The browser caches model assets for later use. This can be a large download and requires an internet connection the first time. WebGPU is attempted first; a slower CPU fallback is attempted if WebGPU initialization fails. Inference is intended to run locally in the browser after download.
+
+## Current limitations
+
+- This is an initial integration. It supports visible answer buttons and ordinary text fields; it does not yet handle every Rosetta exercise type (drag-and-drop, matching grids, audio waveform tasks, canvas interactions, or complex word tiles).
+- The model may misunderstand a question. It pauses below its confidence threshold and never claims a lesson is complete unless it identifies a completion state.
+- Browser speech synthesis speaks Spanish through the computer's audio output. Rosetta Stone's microphone may not hear that output on every device; operating-system audio routing/headset setup may be needed. This extension does not bypass microphone permissions.
+- Model/runtime downloads come from third-party public hosting. Review their terms and model license before redistribution. The extension source itself does not bundle the model.
+- The extension does not interact with account settings, payment pages, or unrelated websites.
+
+## Files
+
+- `manifest.json`: extension permissions and Rosetta-only content script scope.
+- `popup.*`: Start/Stop and practice preferences.
+- `content.js`: visible lesson inspection, conservative action validation, and Spanish speech.
+- `../web/model.html`: browser-side AI runtime and model loader.
