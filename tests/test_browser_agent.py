@@ -117,11 +117,11 @@ class BrowserActionValidationTests(unittest.TestCase):
                 "reason": "The user asked to type.",
             }, [element])
 
-    def test_blocks_restricted_browser_search_text(self):
+    def test_blocks_disallowed_browser_text(self):
         with self.assertRaises(BrowserActionError):
             validate_browser_action({
                 "action": "type", "element_id": 5,
-                "target": "Your name", "text": "restricted unsafe query",
+                "target": "Your name", "text": "purchase item",
                 "reason": "The user asked to enter text.",
             }, self.elements)
 
