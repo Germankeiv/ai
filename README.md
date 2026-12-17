@@ -28,7 +28,7 @@ A Windows-first personal desktop assistant built in Python with local Ollama cha
 - Rosetta Stone mode.
 - Packaged Windows installer.
 
-Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot and displays a proposal only. Separately, controlled Edge browser actions can click or type after an explicit approval dialog. The Edge integration uses a dedicated profile in edge_profile/ and a localhost-only debugging endpoint; it does not attach to your everyday Edge profile. Use “Open controlled Edge”, navigate to the desired page in that window, type one task into the assistant's message box, and select “Browser task”. Review the target and exact text, then approve or cancel. Each request performs at most one action; ask again for the next step. Do not use this profile for private browsing or credentials.
+Screen vision lets the model inspect and describe what is visible. The “Suggest a click from screen” control captures one screenshot and displays a proposal only. Separately, controlled Edge browser actions can click or type after an explicit approval dialog. The Edge integration uses a dedicated profile in edge_profile/ and an automatically selected localhost-only debugging port; it does not attach to your everyday Edge profile. Use “Open controlled Edge”, navigate to the desired page in that window, type one task into the assistant's message box, and select “Browser task”. Review the target and exact text, then approve or cancel. Each request performs at most one action; ask again for the next step. Do not use this profile for private browsing or credentials.
 
 ## Requirements and setup
 
@@ -81,7 +81,7 @@ On first launch, config.json is created from config.example.json.
 - `memory_file`: local memory filename.
 - `request_timeout_seconds`: Ollama request timeout.
 - `screenshot_max_dimension`: maximum screenshot width or height.
-- `browser_debugging_port`: localhost-only Edge debugging port (default `9222`).
+- `browser_debugging_port`: set to `0` to let Edge select an available localhost-only debugging port (recommended).
 
 ## Safety
 
