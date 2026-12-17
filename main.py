@@ -210,6 +210,8 @@ class BrowserTaskWorker(QThread):
                 '{"action":"click","element_id":0,"target":"visible target","reason":"why it matches the goal"}; '
                 "type = "
                 '{"action":"type","element_id":0,"target":"visible field","text":"exact text to enter","reason":"why it matches the goal"}; '
+                "submit a search = "
+                '{"action":"submit_search","element_id":0,"target":"visible search field","reason":"the user explicitly asked to run this search"}; '
                 "if uncertain, return "
                 '{"action":"none","reason":"why no safe target is clear"}. '
                 "USER GOAL: " + goal + "\n"
@@ -730,7 +732,7 @@ class MainWindow(QMainWindow):
         details = QLabel(proposal.preview_text())
         details.setWordWrap(True)
         layout.addWidget(details, 1)
-        note = QLabel("Only this single action will run. Form submission, purchases, payments, credential fields, and destructive actions are blocked.")
+        note = QLabel("Only this single action will run. Ordinary form submission, purchases, payments, credential fields, and destructive actions are blocked; Enter is permitted only on a verified search field.")
         note.setWordWrap(True)
         note.setObjectName("subtle")
         layout.addWidget(note)
