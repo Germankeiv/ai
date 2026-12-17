@@ -11,6 +11,7 @@
   document.documentElement.append(style);
   const panel = document.createElement("div");
   panel.id = "gk-panel";
+  if (window.top !== window) panel.style.display = "none";
   panel.innerHTML = '<strong>GERMANKEIV AI</strong><div id="gk-status">Assistant paused</div><button class="gk-gold" id="gk-toggle">Start</button><button id="gk-stop">Stop</button><small id="gk-details">Ready to inspect this lesson.</small>';
   document.documentElement.append(panel);
   const status = panel.querySelector("#gk-status");
