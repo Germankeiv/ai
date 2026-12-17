@@ -7,8 +7,13 @@ if not exist ".venv\Scripts\python.exe" (
     pause
     exit /b 1
   )
-  ".venv\Scripts\python.exe" -m pip install --upgrade pip
-  ".venv\Scripts\python.exe" -m pip install -r requirements.txt
+)
+".venv\Scripts\python.exe" -m pip install --upgrade pip
+".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 (
+  echo Could not install the required packages.
+  pause
+  exit /b 1
 )
 ".venv\Scripts\python.exe" main.py
 if errorlevel 1 pause
