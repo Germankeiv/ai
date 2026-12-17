@@ -22,7 +22,7 @@ from agent_tools import ReadOnlyWorkspaceAgent
 from desktop_actions import DesktopProposalError, validate_click_proposal
 from browser_agent import (
     BrowserActionError, BrowserActionProposal, launch_controlled_edge,
-    inspect_current_page, validate_browser_action, execute_browser_action,
+    inspect_current_page, validate_browser_goal, validate_browser_action, execute_browser_action,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -177,6 +177,7 @@ class BrowserTaskWorker(QThread):
 
     def run(self):
         try:
+            goal = validate_browser_goal(self.user_goal)
             self.status_text.emit("Inspecting the visible Edge page…")
             snapshot = inspect_current_page(self.port)
             if not snapshot["elements"]:
@@ -211,7 +212,7 @@ class BrowserTaskWorker(QThread):
                 '{"action":"type","element_id":0,"target":"visible field","text":"exact text to enter","reason":"why it matches the goal"}; '
                 "if uncertain, return "
                 '{"action":"none","reason":"why no safe target is clear"}. '
-                "USER GOAL: " + self.user_goal + "\n"
+                "USER GOAL: " + goal + "\n"
                 "CURRENT PAGE TITLE: " + snapshot["title"] + "\n"
                 "CURRENT PAGE HOST: " + host + "\n"
                 "VISIBLE INTERACTIVE ELEMENTS: " + json.dumps(public_elements, ensure_ascii=False)
