@@ -4,7 +4,7 @@
   const MODEL_URL = "https://germankeiv.github.io/ai/model.html";
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
-  let speech = true, review = false;
+  let speech = true, review = false, lastActionKey = "";
 
   const style = document.createElement("style");
   style.textContent = "#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:300px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}";
@@ -139,8 +139,36 @@
   }
 
   function speak(value) {
-    if (!speech || !value) return;
-    try { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(value); utterance.lang = "es-ES"; utterance.rate = 0.88; speechSynthesis.speak(utterance); } catch (_) {}
+    if (!speech || !value) return Promise.resolve(false);
+    return new Promise(resolve => {
+      try {
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(value);
+        utterance.lang = "es-ES";
+        utterance.rate = 0.88;
+        utterance.onend = () => resolve(true);
+        utterance.onerror = () => resolve(false);
+        speechSynthesis.speak(utterance);
+      } catch (_) { resolve(false); }
+    });
+  }
+
+  function clickTarget(el) {
+    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    try { el.focus({ preventScroll: true }); } catch (_) {}
+    const view = el.ownerDocument.defaultView;
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const common = { bubbles: true, cancelable: true, view, clientX: x, clientY: y, button: 0, buttons: 1 };
+    try {
+      if (typeof view.PointerEvent === "function") {
+        el.dispatchEvent(new view.PointerEvent("pointerdown", { ...common, pointerId: 1, pointerType: "mouse", isPrimary: true }));
+        el.dispatchEvent(new view.PointerEvent("pointerup", { ...common, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 0 }));
+      }
+      el.dispatchEvent(new view.MouseEvent("mousedown", common));
+      el.dispatchEvent(new view.MouseEvent("mouseup", { ...common, buttons: 0 }));
+    } catch (_) {}
+    el.click();
   }
 
   function setNativeValue(el, value) {
@@ -189,6 +217,8 @@
       if (!frameReady) { setStatus("Loading the local AI model…"); return; }
       setStatus("Reading the current exercise…");
       const snap = snapshot();
+      const snapshotKey = JSON.stringify(snap.payload);
+      if (snapshotKey === lastActionKey) { setStatus("Waiting for Rosetta Stone to update after the last action…"); return; }
       const fields = snap.payload.controls.filter(item => item.kind === "text-field").length;
       details.textContent = "Detected " + snap.payload.controls.length + " visible controls and " + fields + " writing fields.";
       const result = await askModel(snap.payload);
@@ -200,7 +230,7 @@
       }
       if (result.action === "wait") { setStatus("Waiting for the exercise to update…"); return; }
       if (result.action === "done") { await pause("Lesson appears complete."); return; }
-      if (result.action === "speak") { speak(result.value || ""); setStatus("Spoke the Spanish phrase. Check whether Rosetta heard it."); return; }
+      if (result.action === "speak") { if (!result.value) { await pause("The AI did not provide a phrase to speak."); return; } lastActionKey = snapshotKey; const spoke = await speak(result.value); setStatus(spoke ? "Spoke: " + result.value + " — waiting for Rosetta to respond." : "Speech could not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
       if (!target) { await pause("Could not match the AI answer to a visible control."); return; }
@@ -211,13 +241,14 @@
       }
       if (result.action === "click") {
         if (textField(target)) { await pause("The AI selected a writing field as a click target. Please review."); return; }
-        target.scrollIntoView({ block: "center", inline: "center" });
-        target.click();
-        setStatus("Selected: " + (label(target) || "answer"));
+        clickTarget(target);
+        lastActionKey = snapshotKey;
+        setStatus("Clicked: " + (label(target) || "answer") + ". Waiting for the lesson to update.");
       } else if (result.action === "type") {
         if (!textField(target)) { await pause("The AI did not identify a supported writing field."); return; }
         typeAnswer(target, result.value);
-        setStatus("Filled the writing answer. Review it before continuing.");
+        lastActionKey = snapshotKey;
+        setStatus("Typed the writing answer. Waiting for Rosetta to register it.");
       }
     } catch (error) {
       setStatus("AI paused: " + error.message);
@@ -228,6 +259,7 @@
 
   toggle.addEventListener("click", async () => {
     enabled = !enabled;
+    if (enabled) lastActionKey = "";
     await chrome.storage.local.set({ gkEnabled: enabled });
     toggle.textContent = enabled ? "Pause" : "Start";
     setStatus(enabled ? "Starting AI model…" : "Assistant paused");
@@ -245,6 +277,7 @@
   chrome.storage.onChanged.addListener(changes => {
     if (changes.gkEnabled) {
       enabled = !!changes.gkEnabled.newValue;
+      if (enabled) lastActionKey = "";
       toggle.textContent = enabled ? "Pause" : "Start";
       if (enabled) { ensureFrame(); step(); }
       else { try { speechSynthesis.cancel(); } catch (_) {} setStatus("Assistant paused"); }
