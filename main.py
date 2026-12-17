@@ -6,8 +6,8 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Qt
-from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtCore import QObject, QThread, Signal, Qt, QTimer
+from PySide6.QtGui import QFont, QPixmap, QIcon
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QMainWindow, QMessageBox, QPushButton, QPlainTextEdit, QScrollArea,
@@ -24,6 +24,7 @@ from browser_agent import (
     BrowserActionError, BrowserActionProposal, launch_controlled_edge,
     inspect_current_page, validate_browser_goal, validate_browser_action, execute_browser_action,
 )
+from app_setup import prepare_app_installation
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
@@ -425,6 +426,13 @@ class MainWindow(QMainWindow):
         self.browser_worker = None
         self.browser_action_worker = None
         self.browser_port = None
+        self.browser_goal = ""
+        self.browser_history = []
+        self.browser_steps = 0
+        self.continue_browser_plan = False
+        self.app_icon_path, self.install_shortcut_message = prepare_app_installation(ROOT)
+        if self.app_icon_path:
+            self.setWindowIcon(QIcon(str(self.app_icon_path)))
         self.setWindowTitle("GermanKeiv AI")
         self.resize(800, 660)
         self.setMinimumSize(560, 460)
@@ -432,6 +440,8 @@ class MainWindow(QMainWindow):
         self.build_ui()
         self.reset_conversation()
         self.append_message("assistant", "I'm ready. Your local memory and restricted workspace are available from the toolbar.")
+        if self.install_shortcut_message:
+            self.status.setText("● " + self.install_shortcut_message)
 
     def build_system_prompt(self) -> str:
         memory_lines = [
@@ -502,7 +512,7 @@ class MainWindow(QMainWindow):
         self.open_browser_button = QPushButton("Open controlled Edge")
         self.browser_task_button = QPushButton("Browser task")
         self.open_browser_button.setToolTip("Opens a separate Edge profile that this assistant can control. Your normal Edge profile is not accessed.")
-        self.browser_task_button.setToolTip("Uses the text in the message box to propose one click or text-entry action on the current controlled Edge page.")
+        self.browser_task_button.setToolTip("Starts a browser workflow. Each next step is re-planned from the live page and requires its own approval.")
         self.open_browser_button.clicked.connect(self.open_controlled_browser)
         self.browser_task_button.clicked.connect(self.start_browser_task)
         browser_row.addWidget(self.open_browser_button)
@@ -698,8 +708,23 @@ class MainWindow(QMainWindow):
             return
         user_goal = self.entry.text().strip()
         if not user_goal:
-            QMessageBox.information(self, "What should the browser do?", "Type one browser task in the message box, then select Browser task.")
+            QMessageBox.information(self, "What should the browser do?", "Type a browser task in the message box, then select Browser task.")
             self.entry.setFocus()
+            return
+        try:
+            self.browser_goal = validate_browser_goal(user_goal)
+        except BrowserActionError as exc:
+            QMessageBox.information(self, "Browser task unavailable", str(exc))
+            return
+        self.browser_history = []
+        self.browser_steps = 0
+        self.continue_browser_plan = False
+        self._request_browser_step()
+
+    def _request_browser_step(self):
+        if not self.browser_goal or self.browser_steps >= 8:
+            self.status.setText("● Browser workflow finished (8-step limit)")
+            self.browser_goal = ""
             return
         self.browser_task_button.setDisabled(True)
         self.open_browser_button.setDisabled(True)
@@ -707,8 +732,8 @@ class MainWindow(QMainWindow):
         self.suggest_button.setDisabled(True)
         self.status.setText("Inspecting controlled Edge…")
         self.browser_worker = BrowserTaskWorker(
-            self.client, user_goal,
-            self.browser_port,
+            self.client, self.browser_goal,
+            self.browser_port, self.browser_history,
         )
         self.browser_worker.status_text.connect(self.status.setText)
         self.browser_worker.proposal_ready.connect(self.show_browser_proposal)
@@ -732,7 +757,7 @@ class MainWindow(QMainWindow):
         details = QLabel(proposal.preview_text())
         details.setWordWrap(True)
         layout.addWidget(details, 1)
-        note = QLabel("Only this single action will run. Ordinary form submission, purchases, payments, credential fields, and destructive actions are blocked; Enter is permitted only on a verified search field.")
+        note = QLabel(f"Only this one action will run now. Afterward, the page is inspected again and you decide whether to approve another step. Maximum workflow length: 8 approved actions. Ordinary form submission, purchases, payments, credential fields, and destructive actions are blocked; Enter is permitted only on a verified search field.")
         note.setWordWrap(True)
         note.setObjectName("subtle")
         layout.addWidget(note)
@@ -760,9 +785,20 @@ class MainWindow(QMainWindow):
 
     def on_browser_action_complete(self, message: str):
         self.append_message("assistant", message)
+        self.browser_steps += 1
+        self.browser_history.append(message[:300])
+        self.continue_browser_plan = False
+        if self.browser_steps < 8 and self.browser_goal:
+            answer = QMessageBox.question(
+                self, "Continue this browser workflow?",
+                message + "\n\nThe page will be inspected again and the next proposed action will be shown for separate approval. Continue?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            self.continue_browser_plan = answer == QMessageBox.Yes
         self.status.setText("● Browser action completed")
 
     def on_browser_error(self, message: str):
+        self.continue_browser_plan = False
         self.append_message("assistant", message)
         self.status.setText("● Browser action needs attention")
         QMessageBox.information(self, "Browser action not completed", message)
@@ -781,7 +817,13 @@ class MainWindow(QMainWindow):
         self.open_browser_button.setDisabled(False)
         self.send_button.setDisabled(False)
         self.suggest_button.setDisabled(False)
-        self.status.setText("● Ready · Local model")
+        if self.continue_browser_plan:
+            self.continue_browser_plan = False
+            QTimer.singleShot(0, self._request_browser_step)
+        else:
+            self.browser_goal = ""
+            self.browser_history = []
+            self.status.setText("● Ready · Local model")
 
     def handle_tool_approval(self, request: dict):
         dialog = QDialog(self)
@@ -864,6 +906,8 @@ def main():
     app.setApplicationName("GermanKeiv AI")
     app.setFont(QFont("Segoe UI", 10))
     window = MainWindow(config)
+    if window.app_icon_path:
+        app.setWindowIcon(QIcon(str(window.app_icon_path)))
     window.show_popup()
     try:
         from pynput import keyboard
