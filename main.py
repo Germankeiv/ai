@@ -244,7 +244,7 @@ class MainWindow(QMainWindow):
         self.config = config
         self.client = OllamaClient(
             config["ollama_url"], config["model"],
-            int(config.get("request_timeout_seconds", 120)),
+            int(config.get("request_timeout_seconds", 180)),
         )
         self.memory = MemoryStore(ROOT / config.get("memory_file", "memory.json"))
         self.workspace = WorkspaceTools(ROOT / config.get("workspace", "workspace"))
