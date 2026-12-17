@@ -721,7 +721,7 @@ class MainWindow(QMainWindow):
         heading.setWordWrap(True)
         layout.addWidget(heading)
         safe_page_url = result["page_url"].split("?", 1)[0].split("#", 1)[0]
-        page_label = QLabel(f"Page: {result['page_title']}\\n{safe_page_url}")
+        page_label = QLabel(f"Page: {result['page_title']}\n{safe_page_url}")
         page_label.setWordWrap(True)
         layout.addWidget(page_label)
         details = QLabel(proposal.preview_text())
