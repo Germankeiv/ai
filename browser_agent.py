@@ -23,10 +23,11 @@ BLOCKED_TERMS = (
     "change password", "reset password", "sign in", "log in", "logout",
     "log out", "transfer money", "bank account", "account settings",
     "security settings", "change email", "change username", "profile settings",
-    "firearm", "gun shop", "weapon", "ammunition", "knife", "pepper spray",
-    "cannabis", "marijuana", "recreational drug", "vape", "nicotine",
-    "alcohol", "casino", "sports betting", "gambling", "pornography",
-    "adult content",
+    "firearm", "gun", "weapon", "ammunition", "knife", "knives", "pepper spray",
+    "cannabis", "marijuana", "thc", "cbd", "recreational drug", "vape", "nicotine",
+    "alcohol", "casino", "sports betting", "gambling", "online betting",
+    "prediction market", "lottery", "pornography", "adult content",
+    "dangerous challenge", "stunt challenge", "choking challenge", "blackout challenge",
 )
 SENSITIVE_INPUT_TYPES = {"password", "email", "tel", "number", "hidden"}
 SENSITIVE_TEXT_MARKERS = (
@@ -330,10 +331,11 @@ def _ensure_safe_page(page) -> None:
         "payment details", "payment method", "billing address",
         "place order", "confirm purchase", "review your order",
         "account settings", "security settings", "profile settings",
-        "firearm", "gun shop", "weapon", "ammunition", "knife",
-        "cannabis", "marijuana", "recreational drug", "vape", "nicotine",
-        "alcohol", "casino", "sports betting", "gambling", "pornography",
-        "adult content",
+        "firearm", "gun", "weapon", "ammunition", "knife", "knives",
+        "cannabis", "marijuana", "thc", "cbd", "recreational drug", "vape", "nicotine",
+        "alcohol", "casino", "sports betting", "gambling", "online betting",
+        "prediction market", "lottery", "pornography", "adult content",
+        "dangerous challenge", "stunt challenge", "choking challenge", "blackout challenge",
     )
     if any(term in context for term in page_terms):
         raise BrowserActionError(
