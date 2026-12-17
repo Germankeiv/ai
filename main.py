@@ -114,19 +114,21 @@ class ClickSuggestionWorker(QThread):
     failed = Signal(str)
     status_text = Signal(str)
 
-    def __init__(self, client: OllamaClient, vision_model: str, max_dimension: int):
+    def __init__(self, client: OllamaClient, vision_model: str, max_dimension: int, user_goal: str):
         super().__init__()
         self.client = client
         self.vision_model = vision_model
         self.max_dimension = max_dimension
+        self.user_goal = user_goal
 
     def run(self):
         try:
             self.status_text.emit("Capturing one screenshot for a click suggestion…")
             image, width, height = capture_screen_snapshot(max_dimension=self.max_dimension)
             prompt = (
+                "The user's requested goal is: " + self.user_goal + "\\n"
                 "Inspect this screenshot and suggest ONE click only if there is a clearly visible, "
-                "unambiguous interface target. Do not infer hidden controls. Coordinates must be "
+                "unambiguous interface target that directly helps with that goal. Do not infer hidden controls. Coordinates must be "
                 "pixels measured from the TOP-LEFT of the attached image, whose dimensions are "
                 f"{width} by {height}. Return only a JSON object with exactly these keys: "
                 '{"action":"click","x":123,"y":456,"target":"short visible target label",'
@@ -489,6 +491,11 @@ class MainWindow(QMainWindow):
     def suggest_screen_click(self):
         if (self.worker and self.worker.isRunning()) or (self.click_worker and self.click_worker.isRunning()):
             return
+        user_goal = self.entry.text().strip()
+        if not user_goal:
+            QMessageBox.information(self, "What should I look for?", "Type what you want to click in the message box, then select Suggest a click from screen.")
+            self.entry.setFocus()
+            return
         self.suggest_button.setDisabled(True)
         self.send_button.setDisabled(True)
         self.status.setText("Preparing a one-time screen analysis…")
@@ -496,6 +503,7 @@ class MainWindow(QMainWindow):
             self.client,
             self.config.get("vision_model", "llava:7b"),
             int(self.config.get("screenshot_max_dimension", 1600)),
+            user_goal,
         )
         self.click_worker.status_text.connect(self.status.setText)
         self.click_worker.suggestion_ready.connect(self.show_click_suggestion)
