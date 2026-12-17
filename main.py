@@ -185,6 +185,7 @@ class BrowserTaskWorker(QThread):
                     "id": item["id"], "tag": item["tag"], "role": item["role"],
                     "label": item["label"], "text": item["text"],
                     "placeholder": item["placeholder"],
+                    "name": item["name"], "autocomplete": item["autocomplete"],
                     "input_type": item["input_type"],
                     "button_type": item["button_type"],
                     "enabled": item["enabled"],
