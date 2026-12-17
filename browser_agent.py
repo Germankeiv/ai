@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import json
 import shutil
 import subprocess
 import time
@@ -244,6 +245,24 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 9222) -> bool:
     raise BrowserActionError("Edge did not start its local control endpoint. Close the new Edge window and try again.")
 
 
+def _controlled_edge_port(profile: Path) -> int | None:
+    active_file = profile / "DevToolsActivePort"
+    try:
+        lines = active_file.read_text(encoding="utf-8").splitlines()
+        recorded_port = int(lines[0].strip())
+        recorded_path = lines[1].strip()
+        if not 1 <= recorded_port <= 65535 or not recorded_path.startswith("/devtools/browser/"):
+            return None
+        with urlopen(f"http://127.0.0.1:{recorded_port}/json/version", timeout=0.5) as response:
+            version = json.loads(response.read().decode("utf-8"))
+        websocket_url = str(version.get("webSocketDebuggerUrl", ""))
+        if websocket_url.endswith(recorded_path):
+            return recorded_port
+    except (OSError, ValueError, IndexError, KeyError, TypeError):
+        return None
+    return None
+
+
 def launch_controlled_edge(profile_dir: str | Path, port: int = 0) -> int:
     """Launch or reconnect to a separate visible Edge profile on a loopback port.
 
@@ -255,15 +274,10 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 0) -> int:
     profile = Path(profile_dir).expanduser().resolve()
     profile.mkdir(parents=True, exist_ok=True)
     active_port_file = profile / "DevToolsActivePort"
-
-    if active_port_file.is_file():
-        try:
-            recorded_port = int(active_port_file.read_text(encoding="utf-8").splitlines()[0].strip())
-            if 1 <= recorded_port <= 65535:
-                with urlopen(f"http://127.0.0.1:{recorded_port}/json/version", timeout=0.5):
-                    return recorded_port
-        except (OSError, ValueError, IndexError):
-            pass
+    existing_port = _controlled_edge_port(profile)
+    if existing_port is not None:
+        return existing_port
+    if active_port_file.exists():
         try:
             active_port_file.unlink()
         except OSError:
@@ -287,11 +301,9 @@ def launch_controlled_edge(profile_dir: str | Path, port: int = 0) -> int:
     )
     for _ in range(60):
         try:
-            lines = active_port_file.read_text(encoding="utf-8").splitlines()
-            chosen_port = int(lines[0].strip())
-            if 1 <= chosen_port <= 65535:
-                with urlopen(f"http://127.0.0.1:{chosen_port}/json/version", timeout=0.5):
-                    return chosen_port
+            chosen_port = _controlled_edge_port(profile)
+            if chosen_port is not None:
+                return chosen_port
         except (OSError, ValueError, IndexError):
             pass
         time.sleep(0.25)
