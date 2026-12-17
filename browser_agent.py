@@ -61,6 +61,8 @@ class BrowserActionProposal:
     def preview_text(self) -> str:
         if self.action == "type":
             detail = f'Type this exact text: "{self.text}"'
+        elif self.action == "submit_search":
+            detail = "Press Enter in this search field"
         else:
             detail = "Click once"
         return (
@@ -105,8 +107,8 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
     if not isinstance(payload, dict):
         raise BrowserActionError("The browser action must be a JSON object.")
     action = payload.get("action")
-    if action not in {"click", "type"}:
-        raise BrowserActionError("Only one click or one text-entry action is supported.")
+    if action not in {"click", "type", "submit_search"}:
+        raise BrowserActionError("Only one click, text-entry, or search-submit action is supported.")
     element_id = payload.get("element_id")
     if not isinstance(element_id, int) or isinstance(element_id, bool):
         raise BrowserActionError("The browser target must use a valid element number.")
@@ -147,7 +149,7 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
         if tag == "a" and href and not href.startswith(("http://", "https://", "#", "/")):
             raise BrowserActionError("This type of link destination is not allowed.")
         text_value = ""
-    else:
+    elif action == "type":
         editable = (
             tag == "textarea"
             or (tag == "input" and input_type in {"text", "search"})
@@ -165,6 +167,12 @@ def validate_browser_action(payload: Any, elements: list[dict]) -> BrowserAction
             raise BrowserActionError("Text must contain 1–2,000 characters.")
         if _sensitive_text(text_value) or _blocked(text_value):
             raise BrowserActionError("The requested text appears sensitive, restricted, or unsafe for browser automation and is blocked.")
+    else:
+        if tag != "input" or not (input_type == "search" or role == "searchbox"):
+            raise BrowserActionError("Enter is only allowed on a visible search field.")
+        if input_type in SENSITIVE_INPUT_TYPES or _sensitive_text(safety_context):
+            raise BrowserActionError("This search field appears sensitive and is blocked.")
+        text_value = ""
 
     return BrowserActionProposal(
         action=action,
@@ -431,8 +439,11 @@ def execute_browser_action(proposal: BrowserActionProposal, port: int = 9222) ->
         if proposal.action == "click":
             locator.click(timeout=5000)
             return f"Clicked: {proposal.target}"
-        locator.fill(proposal.text, timeout=5000)
-        return f"Entered the approved text in: {proposal.target}"
+        if proposal.action == "type":
+            locator.fill(proposal.text, timeout=5000)
+            return f"Entered the approved text in: {proposal.target}"
+        locator.press("Enter", timeout=5000)
+        return f"Submitted the search in: {proposal.target}"
     except BrowserActionError:
         raise
     except Exception as exc:
