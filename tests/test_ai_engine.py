@@ -1,7 +1,7 @@
 import json
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from ai_engine import OllamaClient
 
@@ -36,7 +36,7 @@ class OllamaToolCallingTests(unittest.TestCase):
         first = FakeResponse({"message": {"tool_calls": [tool_call]}, "done": True})
         second = FakeResponse({"message": {"content": "I found notes.txt."}, "done": True})
         post.side_effect = [first, second]
-        execute = unittest.mock.Mock(return_value='{"entries":[{"name":"notes.txt","type":"file"}]}')
+        execute = Mock(return_value='{"entries":[{"name":"notes.txt","type":"file"}]}')
         client = OllamaClient("http://127.0.0.1:11434", "qwen2.5:7b")
 
         answer = client.chat(
