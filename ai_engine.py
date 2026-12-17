@@ -1,10 +1,16 @@
 """Local-model chat client. No cloud API key is required."""
 from __future__ import annotations
 from typing import Iterable
+import json
+import threading
 import requests
 
 
 class AIEngineError(RuntimeError):
+    pass
+
+
+class AIEngineCancelled(AIEngineError):
     pass
 
 
@@ -14,19 +20,46 @@ class OllamaClient:
         self.model = model
         self.timeout = timeout
 
-    def chat(self, messages: Iterable[dict[str, str]]) -> str:
-        payload = {"model": self.model, "messages": list(messages), "stream": False}
+    def chat(self, messages: Iterable[dict[str, str]], cancel_event: threading.Event | None = None) -> str:
+        payload = {"model": self.model, "messages": list(messages), "stream": True}
         try:
-            response = requests.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+            response = requests.post(
+                f"{self.base_url}/api/chat",
+                json=payload,
+                timeout=(10, self.timeout),
+                stream=True,
+            )
         except requests.ConnectionError as exc:
             raise AIEngineError("Cannot reach Ollama. Install and start Ollama, then download a model.") from exc
         except requests.Timeout as exc:
             raise AIEngineError("The local model took too long to respond.") from exc
+
         if response.status_code == 404:
+            response.close()
             raise AIEngineError(f"Model '{self.model}' was not found. Run: ollama pull {self.model}")
+
+        pieces: list[str] = []
         try:
             response.raise_for_status()
-            return response.json()["message"]["content"].strip()
-        except (requests.HTTPError, ValueError, KeyError) as exc:
+            for line in response.iter_lines():
+                if cancel_event and cancel_event.is_set():
+                    raise AIEngineCancelled("Response stopped.")
+                if not line:
+                    continue
+                try:
+                    packet = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                chunk = packet.get("message", {}).get("content", "")
+                if chunk:
+                    pieces.append(chunk)
+                if packet.get("done"):
+                    break
+            if cancel_event and cancel_event.is_set():
+                raise AIEngineCancelled("Response stopped.")
+            return "".join(pieces).strip()
+        except requests.HTTPError as exc:
             detail = response.text[:500] if response.text else str(exc)
-            raise AIEngineError(f"Ollama returned an unexpected response: {detail}") from exc
+            raise AIEngineError(f"Ollama returned an error: {detail}") from exc
+        finally:
+            response.close()
