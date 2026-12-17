@@ -7,5 +7,5 @@
   "memory_file": "memory.json",
   "request_timeout_seconds": 180,
   "screenshot_max_dimension": 1600,
-  "browser_debugging_port": 9222
+  "browser_debugging_port": 0
 }
