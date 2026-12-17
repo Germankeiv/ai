@@ -1,7 +1,10 @@
 {
   "ollama_url": "http://127.0.0.1:11434",
   "model": "qwen2.5:7b",
+  "vision_model": "llava:7b",
   "hotkey": "Ctrl+Alt+Space",
   "workspace": "workspace",
-  "request_timeout_seconds": 120
+  "memory_file": "memory.json",
+  "request_timeout_seconds": 180,
+  "screenshot_max_dimension": 1600
 }
