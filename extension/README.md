@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.2
+
+Improves listening exercise support by extracting active native audio/video text-track captions and visible live caption/subtitle regions from the lesson page. The model is instructed to use these lesson-provided transcripts and to wait rather than invent speech when no transcript or caption is available. This does not transcribe raw audio by itself.
+
 ## Version 1.6.1
 
 Adds screenshot-coordinate clicks and drags for canvas/custom visual exercises when the model can clearly identify the target points in the visible 448×448 lesson screenshot. Coordinates are bounded and review mode asks before these actions.
