@@ -45,3 +45,21 @@ test("coordinate drags require two distinct valid points", () => {
   assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 20, 30), false);
   assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 448, 300), false);
 });
+
+test("active native caption cues are extracted and disabled tracks are ignored", () => {
+  const tracks = [
+    { kind: "captions", language: "es", mode: "showing", activeCues: [{ text: "Buenos días" }, { text: "¿Cómo estás?" }] },
+    { kind: "subtitles", language: "en", mode: "disabled", activeCues: [{ text: "Good morning" }] },
+    { kind: "captions", language: "es", mode: "hidden", activeCues: [{ text: "  Gracias   " }] },
+    { kind: "captions", language: "es", mode: "showing", activeCues: [] }
+  ];
+  assert.deepEqual(globalThis.GKInteraction.extractActiveCaptions(tracks), [
+    { kind: "captions", language: "es", cues: ["Buenos días", "¿Cómo estás?"] },
+    { kind: "captions", language: "es", cues: ["Gracias"] }
+  ]);
+});
+
+test("caption extraction tolerates absent or malformed track lists", () => {
+  assert.deepEqual(globalThis.GKInteraction.extractActiveCaptions(null), []);
+  assert.deepEqual(globalThis.GKInteraction.extractActiveCaptions([]), []);
+});
