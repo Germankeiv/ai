@@ -225,7 +225,7 @@
       await pause("Finished the selected " + sessionLimit + " course activities.");
       return;
     }
-    const nextPattern = /^(next|continue|next activity|continue lesson|go on|start next|next lesson|proceed)$/i;
+    const nextPattern = /\b(next|continue|go on|start next|proceed)\b/i;
     const nextTarget = snap.targets.find(el => {
       const name = label(el).replace(/\s+/g, " ").trim();
       return visible(el) && !disabled(el) && nextPattern.test(name);
