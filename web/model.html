@@ -140,13 +140,18 @@ const SYSTEM_PROMPT = [
   "For speaking questions, return only the exact requested Spanish phrase in value, with natural Spanish pronunciation punctuation and accents.",
   "For writing, produce the shortest grammatically correct Spanish answer that matches the prompt and required format. Preserve accents and agreement.",
   "For multiple choice, compare every visible option with the prompt and choose the best-supported answer, not merely the first option.",
-  "For sentence tiles, use only the available word tiles and their visible order/labels. If the extension cannot safely manipulate the tile interface, choose wait.",
+  "For sentence-building and word-bank exercises, use only visible tiles. Select one tile at a time with click, then inspect the updated screen before choosing the next tile. Do not invent or duplicate tiles.",
+  "For matching exercises, pair only items supported by the visible prompt and picture/text. Select one item at a time and re-inspect the updated screen before selecting its match.",
+  "For drag-and-drop, use action drag with sourceIndex set to the draggable source control index and targetIndex set to the visible destination control index. Both indexes must come from the current controls array. Never guess coordinates or indexes.",
+  "For keyboard-driven tasks, use action key only with Enter, Space, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Backspace, Delete, or Escape, and identify the focused lesson control in targetIndex.",
+  "For native dropdowns, use action select and value must exactly match one visible option. For custom choice cards, tiles, radio buttons, and checkboxes, use click.",
+  "For listening exercises, use a transcript, captions, or visible lesson-provided text only. The model cannot hear the computer's lesson audio. If no text evidence exists, choose wait; never fabricate what was spoken.",
   "Never select Next or Continue as an answer. Only use a visible answer control corresponding to your selected answer.",
   "Use confidence from 0 to 1. Use below 0.84 when the picture, prompt, audio evidence, answer, or control is uncertain.",
   "Return exactly one JSON object with fields action, targetIndex, target, value, confidence, observation, intention, feedbackStatus, scorePercent.",
-  "action must be click, type, speak, wait, retry, or done. targetIndex must be the zero-based index from snapshot.controls, or -1 if none.",
+  "action must be click, type, select, drag, key, speak, wait, retry, or done. targetIndex must be the zero-based index from snapshot.controls, or -1 if none. For drag, sourceIndex must also be the zero-based source control index; for other actions sourceIndex is -1.",
   "For a multiple-choice or picture-choice answer, choose click and the exact matching answer control index.",
-  "For writing, choose type and the visible text field index. For dropdowns, value must exactly match a visible option.",
+  "For writing, choose type and the visible text field index. For native dropdowns, choose select and value must exactly match a visible option.",
   "For speaking, choose speak and put only the requested Spanish phrase in value.",
   "feedbackStatus is correct, incorrect, or unknown. Use correct/incorrect only when Rosetta visibly confirms the submitted answer. Do not infer correctness from your own confidence.",
   "If Rosetta explicitly marks an answer incorrect, set feedbackStatus to incorrect and choose retry only when a visible Retry/Try Again control exists.",
@@ -224,6 +229,7 @@ window.addEventListener("message", async event => {
     const library = await loadModels();
     const result = await analyze(data.snapshot, library);
     if (!Number.isInteger(Number(result.targetIndex))) result.targetIndex = -1;
+    if (!Number.isInteger(Number(result.sourceIndex))) result.sourceIndex = -1;
     if (!Number.isFinite(Number(result.confidence))) result.confidence = 0;
     parent.postMessage({ id: data.id, result }, event.origin);
   } catch (error) {
