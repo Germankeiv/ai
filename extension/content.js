@@ -125,9 +125,26 @@
   }
 
   function snapshot() {
-    const targets = [], controls = [], texts = [];
+    const targets = [], controls = [], texts = [], media = [];
     documents().forEach((doc, frameIndex) => {
       texts.push((doc.body && doc.body.innerText || "").slice(0, 5500));
+      for (const visual of doc.querySelectorAll("img,svg,[role='img']")) {
+        if (!visible(visual)) continue;
+        const description = [
+          visual.getAttribute("alt"),
+          visual.getAttribute("aria-label"),
+          visual.getAttribute("title"),
+          visual.getAttribute("data-testid")
+        ].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+        const rect = visual.getBoundingClientRect();
+        media.push({
+          frame: frameIndex,
+          type: visual.tagName.toLowerCase(),
+          description: description.slice(0, 180),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height)
+        });
+      }
       for (const el of elementsIn(doc)) {
         if (!visible(el)) continue;
         const field = textField(el), name = label(el);
@@ -140,7 +157,19 @@
           type: el.getAttribute("type") || "", disabled: disabled(el) });
       }
     });
-    return { targets, payload: { title: document.title, text: texts.join("\n--- embedded lesson frame ---\n").slice(0, 9000), controls } };
+    return { targets, payload: { title: document.title, text: texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000), controls, media } };
+  }
+
+  async function captureScreenshot() {
+    try {
+      if (!extensionContextAlive()) return null;
+      const response = await chrome.runtime.sendMessage({ type: "GK_CAPTURE_ROSETTA_SCREEN" });
+      if (response?.dataUrl) return response.dataUrl;
+      if (response?.error) setStatus("Visual capture unavailable: " + String(response.error).slice(0, 150));
+    } catch (error) {
+      setStatus("Visual capture unavailable: " + String(error.message || error).slice(0, 150));
+    }
+    return null;
   }
 
   function askModel(data) {
@@ -307,7 +336,8 @@
       if (snapshotKey === lastActionKey) { lastActionKey = ""; setStatus("The page did not update; checking the exercise again…"); }
       const fields = snap.payload.controls.filter(item => item.kind === "text-field").length;
       details.textContent = "Detected " + snap.payload.controls.length + " visible controls and " + fields + " writing fields.";
-      const result = await askModel(snap.payload);
+      const screenshot = await captureScreenshot();
+      const result = await askModel({ ...snap.payload, screenshot });
       if (!enabled) return;
       if (!result || !Number.isFinite(Number(result.confidence)) ||
           !["click","type","speak","wait","retry","done"].includes(result.action)) {
