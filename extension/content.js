@@ -4,7 +4,7 @@
   const MODEL_URL = "https://germankeiv.github.io/ai/model.html";
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
-  let speech = true, review = false, lastActionKey = "";
+  let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
 
   const style = document.createElement("style");
   style.textContent = "#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:300px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}";
@@ -112,11 +112,11 @@
     return new Promise((resolve, reject) => {
       if (!frameReady) return reject(Error("AI runtime is still starting"));
       const id = crypto.randomUUID();
-      const timeout = setTimeout(() => reject(Error("AI model timed out")), 90000);
+      const cleanup = () => { window.removeEventListener("message", receive); clearTimeout(timeout); };
+      const timeout = setTimeout(() => { cleanup(); reject(Error("AI model timed out after 90 seconds")); }, 90000);
       function receive(event) {
         if (event.origin !== MODEL_ORIGIN || event.source !== frame.contentWindow || event.data?.id !== id) return;
-        window.removeEventListener("message", receive);
-        clearTimeout(timeout);
+        cleanup();
         event.data.error ? reject(Error(event.data.error)) : resolve(event.data.result);
       }
       window.addEventListener("message", receive);
@@ -147,8 +147,11 @@
         const utterance = new SpeechSynthesisUtterance(value);
         utterance.lang = "es-ES";
         utterance.rate = 0.88;
-        utterance.onend = () => resolve(true);
-        utterance.onerror = () => resolve(false);
+        let settled = false;
+        const finish = value => { if (settled) return; settled = true; clearTimeout(watchdog); resolve(value); };
+        const watchdog = setTimeout(() => finish(false), 25000);
+        utterance.onend = () => finish(true);
+        utterance.onerror = () => finish(false);
         speechSynthesis.speak(utterance);
       } catch (_) { resolve(false); }
     });
@@ -219,7 +222,8 @@
       setStatus("Reading the current exercise…");
       const snap = snapshot();
       const snapshotKey = JSON.stringify(snap.payload);
-      if (snapshotKey === lastActionKey) { setStatus("Waiting for Rosetta Stone to update after the last action…"); return; }
+      if (snapshotKey === lastActionKey && Date.now() - lastActionAt < 9000) { setStatus("Waiting briefly for Rosetta Stone to register the last action…"); return; }
+      if (snapshotKey === lastActionKey) { lastActionKey = ""; setStatus("The page did not update; checking the exercise again…"); }
       const fields = snap.payload.controls.filter(item => item.kind === "text-field").length;
       details.textContent = "Detected " + snap.payload.controls.length + " visible controls and " + fields + " writing fields.";
       const result = await askModel(snap.payload);
@@ -231,7 +235,7 @@
       }
       if (result.action === "wait") { setStatus("Waiting for the exercise to update…"); return; }
       if (result.action === "done") { await pause("Lesson appears complete."); return; }
-      if (result.action === "speak") { if (!result.value) { await pause("The AI did not provide a phrase to speak."); return; } lastActionKey = snapshotKey; const spoke = await speak(result.value); setStatus(spoke ? "Spoke: " + result.value + " — waiting for Rosetta to respond." : "Speech could not play. Check browser audio settings."); return; }
+      if (result.action === "speak") { if (!result.value) { await pause("The AI did not provide a phrase to speak."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); const spoke = await speak(result.value); setStatus(spoke ? "Spoke: " + result.value + " — waiting for Rosetta to respond." : "Speech could not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
       if (!target) { await pause("Could not match the AI answer to a visible control."); return; }
@@ -244,11 +248,13 @@
         if (textField(target)) { await pause("The AI selected a writing field as a click target. Please review."); return; }
         clickTarget(target);
         lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
         setStatus("Clicked: " + (label(target) || "answer") + ". Waiting for the lesson to update.");
       } else if (result.action === "type") {
         if (!textField(target)) { await pause("The AI did not identify a supported writing field."); return; }
         typeAnswer(target, result.value);
         lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
         setStatus("Typed the writing answer. Waiting for Rosetta to register it.");
       }
     } catch (error) {
@@ -260,7 +266,7 @@
 
   toggle.addEventListener("click", async () => {
     enabled = !enabled;
-    if (enabled) lastActionKey = "";
+    if (enabled) { lastActionKey = ""; lastActionAt = 0; }
     await chrome.storage.local.set({ gkEnabled: enabled });
     toggle.textContent = enabled ? "Pause" : "Start";
     setStatus(enabled ? "Starting AI model…" : "Assistant paused");
@@ -295,5 +301,12 @@
     if (enabled) { ensureFrame(); step(); }
   });
 
+  let mutationQueued = false;
+  const observer = new MutationObserver(() => {
+    if (!enabled || busy || mutationQueued) return;
+    mutationQueued = true;
+    setTimeout(() => { mutationQueued = false; if (enabled && !busy) step(); }, 900);
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
   setInterval(() => { if (enabled && !busy) step(); }, 5500);
 })();
