@@ -79,7 +79,7 @@
     return result;
   }
 
-  const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='textbox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),label,select";
+  const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio'],[role='textbox'],[role='gridcell'],[role='listitem'],[role='switch'],[role='combobox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),[draggable='true'],label,select,summary";
 
   function elementsIn(doc) {
     const found = [], seen = new Set();
@@ -153,10 +153,15 @@
         if (!name && !field) continue;
         const index = targets.length;
         targets.push(el);
+        const rect = el.getBoundingClientRect();
         controls.push({ index, frame: frameIndex, tag: el.tagName.toLowerCase(),
           role: el.getAttribute("role") || "", kind: field ? "text-field" : "clickable",
           text: name, placeholder: el.getAttribute("placeholder") || "",
-          type: el.getAttribute("type") || "", disabled: disabled(el) });
+          type: el.getAttribute("type") || "", disabled: disabled(el),
+          draggable: el.draggable === true || el.getAttribute("draggable") === "true",
+          checked: !!el.checked || el.getAttribute("aria-checked") === "true",
+          selected: el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true",
+          bounds: { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) } });
       }
     });
     return { targets, payload: { title: document.title, text: texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000), controls, media } };
@@ -217,7 +222,54 @@
     }) || null;
   }
 
-  function speak(value) {
+  function dragTarget(source, destination) {
+    if (!source || !destination || source === destination || !source.isConnected || !destination.isConnected || !visible(source) || !visible(destination)) {
+      throw Error("The drag source or destination is not available.");
+    }
+    const view = source.ownerDocument.defaultView;
+    const sourceRect = source.getBoundingClientRect();
+    const destinationRect = destination.getBoundingClientRect();
+    const sx = sourceRect.left + sourceRect.width / 2, sy = sourceRect.top + sourceRect.height / 2;
+    const dx = destinationRect.left + destinationRect.width / 2, dy = destinationRect.top + destinationRect.height / 2;
+    const transfer = typeof view.DataTransfer === "function" ? new view.DataTransfer() : null;
+    if (transfer) {
+      try { transfer.setData("text/plain", label(source)); transfer.effectAllowed = "move"; transfer.dropEffect = "move"; } catch (_) {}
+    }
+    const mouse = (type, x, y, buttons = 1) => {
+      const event = new view.MouseEvent(type, { bubbles: true, cancelable: true, view, clientX: x, clientY: y, button: 0, buttons });
+      if (transfer) { try { Object.defineProperty(event, "dataTransfer", { value: transfer }); } catch (_) {} }
+      return event;
+    };
+    const pointer = (type, x, y, buttons = 1) => {
+      if (typeof view.PointerEvent !== "function") return null;
+      return new view.PointerEvent(type, { bubbles: true, cancelable: true, view, clientX: x, clientY: y, button: 0, buttons, pointerId: 1, pointerType: "mouse", isPrimary: true });
+    };
+    try { source.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); destination.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }); } catch (_) {}
+    try { source.dispatchEvent(new view.DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: transfer })); } catch (_) { source.dispatchEvent(mouse("dragstart", sx, sy)); }
+    const down = pointer("pointerdown", sx, sy, 1); if (down) source.dispatchEvent(down);
+    source.dispatchEvent(mouse("mousedown", sx, sy, 1));
+    const move = pointer("pointermove", dx, dy, 1); if (move) destination.dispatchEvent(move);
+    destination.dispatchEvent(mouse("mousemove", dx, dy, 1));
+    try { destination.dispatchEvent(new view.DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: transfer })); destination.dispatchEvent(new view.DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer })); } catch (_) {}
+    try { destination.dispatchEvent(new view.DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer })); } catch (_) { destination.dispatchEvent(mouse("drop", dx, dy, 0)); }
+    destination.dispatchEvent(mouse("mouseup", dx, dy, 0));
+    const up = pointer("pointerup", dx, dy, 0); if (up) destination.dispatchEvent(up);
+    try { source.dispatchEvent(new view.DragEvent("dragend", { bubbles: true, cancelable: false, dataTransfer: transfer })); } catch (_) {}
+  }
+
+  function pressKey(el, key) {
+    const allowed = new Set(["Enter", " ", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Delete", "Escape"]);
+    if (!allowed.has(key)) throw Error("That keyboard action is not allowed.");
+    const target = el && el.isConnected ? el : el?.ownerDocument?.activeElement;
+    if (!target) throw Error("There is no active lesson control for that key.");
+    try { target.focus({ preventScroll: true }); } catch (_) {}
+    const normalized = key === "Space" ? " " : key;
+    const init = { key: normalized, bubbles: true, cancelable: true, composed: true };
+    target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent("keydown", init));
+    target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent("keyup", init));
+  }
+
+![
     if (!speech || !value) return Promise.resolve(false);
     return new Promise(resolve => {
       try {
@@ -354,7 +406,7 @@
       const result = await askModel({ ...snap.payload, screenshot });
       if (!enabled) return;
       if (!result || !Number.isFinite(Number(result.confidence)) ||
-          !["click","type","speak","wait","retry","done"].includes(result.action)) {
+          !["click","type","select","drag","key","speak","wait","retry","done"].includes(result.action)) {
         setStatus("I cannot read the lesson feedback clearly yet. I will keep checking instead of guessing.");
         return;
       }
@@ -433,6 +485,20 @@
       }
       if (result.action === "speak") { if (!result.value) { setStatus("I identified a speaking exercise, but the phrase is unclear. I will keep checking instead of stopping."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
 
+      if (result.action === "drag") {
+        const destination = findTarget(result, snap);
+        const sourceIndex = Number(result.sourceIndex);
+        const source = Number.isInteger(sourceIndex) && sourceIndex >= 0 ? snap.targets[sourceIndex] : null;
+        if (!source || !destination || disabled(source) || disabled(destination)) {
+          setStatus("I identified a drag-and-drop exercise, but the source and destination are not both clear. I will keep checking rather than move the wrong item.");
+          return;
+        }
+        dragTarget(source, destination);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("I am moving “" + label(source).slice(0, 65) + "” to “" + label(destination).slice(0, 65) + "”. I will check Rosetta's response before moving anything else.");
+        return;
+      }
       const target = findTarget(result, snap);
       if (!target) {
         setStatus("I cannot match the next action to a visible control yet. I will inspect the page again.");
@@ -455,6 +521,17 @@
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
         setStatus("I see: " + observation + " — I am typing “" + String(result.value).slice(0, 90) + "”. " + (intention || "Then I will check whether Rosetta accepts it."));
+      } else if (result.action === "select") {
+        if (target.tagName !== "SELECT") { setStatus("I found a selection exercise, but the target is not a native dropdown. I will inspect its visible choices again."); return; }
+        typeAnswer(target, result.value);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("I selected the visible dropdown option “" + String(result.value).slice(0, 90) + "”. I will check the lesson feedback.");
+      } else if (result.action === "key") {
+        pressKey(target, String(result.value || ""));
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("I used the requested keyboard control and will check whether the lesson changed.");
       }
     } catch (error) {
       setStatus("AI paused: " + error.message);
