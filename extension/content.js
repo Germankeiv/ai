@@ -357,7 +357,7 @@
         ? Number(result.scorePercent) : null;
 
       if (result.action === "retry" && scorePercent !== null && scorePercent < MINIMUM_SCORE) {
-        const restartPattern = /\\b(restart lesson|restart|try again|start over|repeat lesson)\\b/i;
+        const restartPattern = /\b(restart lesson|restart|try again|start over|repeat lesson)\b/i;
         const restartTarget = snap.targets.find(el =>
           visible(el) && !disabled(el) && restartPattern.test(label(el))
         ) || findTarget(result, snap);
