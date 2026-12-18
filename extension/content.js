@@ -18,7 +18,7 @@
   const status = panel.querySelector("#gk-status");
   const toggle = panel.querySelector("#gk-toggle");
   const details = panel.querySelector("#gk-details");
-  const setStatus = message => { status.textContent = message; chrome.storage.local.set({ gkTaskStatus: String(message).slice(0, 240) }).catch(() => {}); };
+  const setStatus = message => { status.textContent = message; chrome.storage.local.set({ gkTaskStatus: String(message).slice(0, 420) }).catch(() => {}); };
 
   function ensureFrame() {
     if (frame) return;
@@ -278,12 +278,15 @@
       if (!enabled) return;
       if (!result || !Number.isFinite(Number(result.confidence)) || Number(result.confidence) < 0.84 ||
           !["click","type","speak","wait","done"].includes(result.action)) {
-        await pause("Not confident enough. Paused so you can answer.");
+        await pause("I inspected the page, but I am not confident enough to choose an answer safely. Please check the exercise.");
         return;
       }
-      if (result.action === "wait") { setStatus("Waiting for the exercise to update…"); return; }
-      if (result.action === "done") { await completeActivity(snapshotKey, snap); return; }
-      if (result.action === "speak") { if (!result.value) { await pause("The AI did not provide a phrase to speak."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); const spoke = await speak(result.value); setStatus(spoke ? "Spoke: " + result.value + " — waiting for Rosetta to respond." : "Speech could not play. Check browser audio settings."); return; }
+      const observation = String(result.observation || "I can read the current exercise and its visible controls.").replace(/\\s+/g, " ").trim().slice(0, 170);
+      const intention = String(result.intention || "").replace(/\\s+/g, " ").trim().slice(0, 170);
+      details.textContent = "I see: " + observation + (intention ? " | Plan: " + intention : "");
+      if (result.action === "wait") { setStatus("I see: " + observation + " — " + (intention || "I am waiting for the lesson to finish loading or become clearer.")); return; }
+      if (result.action === "done") { setStatus("I see: " + observation + " — " + (intention || "This activity appears complete. Checking the next step.")); await completeActivity(snapshotKey, snap); return; }
+      if (result.action === "speak") { if (!result.value) { await pause("I identified a speaking exercise, but no Spanish phrase was provided."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
       if (!target) { await pause("Could not match the AI answer to a visible control."); return; }
@@ -297,13 +300,13 @@
         clickTarget(target);
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
-        setStatus("Clicked: " + (label(target) || "answer") + ". Waiting for the lesson to update.");
+        setStatus("I see: " + observation + " — I am selecting “" + (label(target) || "the answer") + "”. " + (intention || "Then I will check whether Rosetta advances."));
       } else if (result.action === "type") {
         if (!textField(target)) { await pause("The AI did not identify a supported writing field."); return; }
         typeAnswer(target, result.value);
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
-        setStatus("Typed the writing answer. Waiting for Rosetta to register it.");
+        setStatus("I see: " + observation + " — I am typing “" + String(result.value).slice(0, 90) + "”. " + (intention || "Then I will check whether Rosetta accepts it."));
       }
     } catch (error) {
       setStatus("AI paused: " + error.message);
