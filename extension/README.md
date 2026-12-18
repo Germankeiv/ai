@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.5
+
+Hardens score verification: the model can only report a percentage that is independently present in visible lesson text, reducing invented or misread scores from triggering a lesson restart or completion.
+
 ## Version 1.6.4
 
 Hardens screenshot privacy: the background worker verifies the active tab is the same Rosetta Stone lesson before and after capture, discards screenshots if the user switches tabs, and prevents concurrent requests from separate Rosetta tabs from sharing one screenshot. The Rosetta URL matcher is shared and regression-tested.
