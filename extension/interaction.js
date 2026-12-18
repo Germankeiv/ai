@@ -36,6 +36,12 @@
       (x1 !== x2 || y1 !== y2);
   }
 
+  function canDragBetweenElements(source, destination) {
+    if (!source || !destination) return false;
+    if (source !== destination) return true;
+    return String(source.tagName || "").toUpperCase() === "CANVAS";
+  }
+
   function extractActiveCaptions(tracks) {
     if (!Array.isArray(tracks)) return [];
     return tracks.flatMap(track => {
@@ -53,6 +59,7 @@
     validDragIndexes,
     validScreenPoint,
     validScreenDrag,
+    canDragBetweenElements,
     extractActiveCaptions
   });
 })();
