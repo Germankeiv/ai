@@ -354,7 +354,7 @@
     }
     const source = resolveScreenPoint(x1, y1);
     const destination = resolveScreenPoint(x2, y2);
-    if (!source || !destination || source.el === destination.el) {
+    if (!source || !destination || !globalThis.GKInteraction.canDragBetweenElements(source.el, destination.el)) {
       throw Error("The drag source or destination is not a supported lesson control.");
     }
     const transfer = typeof source.view.DataTransfer === "function" ? new source.view.DataTransfer() : null;
