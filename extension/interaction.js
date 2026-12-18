@@ -9,6 +9,10 @@
     return ALLOWED_KEYS.has(String(key));
   }
 
+  function isRosettaUrl(url) {
+    return /^https:\/\/(?:[^/]+\.)?rosettastone\.com\//i.test(String(url || ""));
+  }
+
   function resolveOption(options, answer) {
     const wanted = String(answer ?? "").trim().toLocaleLowerCase();
     if (!wanted || !Array.isArray(options)) return null;
@@ -55,6 +59,7 @@
 
   globalThis.GKInteraction = Object.freeze({
     isAllowedKey,
+    isRosettaUrl,
     resolveOption,
     validDragIndexes,
     validScreenPoint,
