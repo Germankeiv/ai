@@ -25,5 +25,8 @@ jobs:
           node --check extension/tests/interaction.test.cjs
       - name: Validate extension manifest
         run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3 || m.version!=='1.6.6') process.exit(1)"
+      - name: Check browser model runtime syntax
+        run: |
+          node -e 'const fs=require("fs"); const html=fs.readFileSync("web/model.html","utf8"); const marker="<script type=\\"module\\">"; const start=html.indexOf(marker); const end=html.indexOf("</script>",start); if(start<0 || end<0) throw new Error("Model module script missing"); new Function(html.slice(start+marker.length,end));'
       - name: Run interaction tests
         run: node --test extension/tests/interaction.test.cjs
