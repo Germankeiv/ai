@@ -46,6 +46,18 @@
     return String(source.tagName || "").toUpperCase() === "CANVAS";
   }
 
+  function extractVisibleScores(text) {
+    const source = String(text || "");
+    const scores = new Set();
+    const pattern = /(^|[^\d])(\d{1,3})\s?%(?!\d)/g;
+    let match;
+    while ((match = pattern.exec(source)) !== null) {
+      const value = Number(match[2]);
+      if (value >= 0 && value <= 100) scores.add(value);
+    }
+    return Array.from(scores);
+  }
+
   function extractActiveCaptions(tracks) {
     if (!Array.isArray(tracks)) return [];
     return tracks.flatMap(track => {
