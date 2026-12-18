@@ -354,6 +354,22 @@
       const scorePercent = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))
         ? Number(result.scorePercent) : null;
 
+      if (result.action === "retry" && scorePercent !== null && scorePercent < MINIMUM_SCORE) {
+        const restartPattern = /\\b(restart lesson|restart|try again|start over|repeat lesson)\\b/i;
+        const restartTarget = snap.targets.find(el =>
+          visible(el) && !disabled(el) && restartPattern.test(label(el))
+        ) || findTarget(result, snap);
+        if (!restartTarget) {
+          setStatus("The visible score is " + scorePercent + "%. I need a visible lesson restart control to retry, so I will keep checking.");
+          return;
+        }
+        clickTarget(restartTarget);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("The visible score is " + scorePercent + "%. That is below 90%, so I am restarting this lesson for another attempt.");
+        return;
+      }
+
       if (feedbackStatus === "incorrect") {
         const retryPattern = /\b(try again|retry|repeat answer|repeat)\b/i;
         const retryTarget = snap.targets.find(el =>
@@ -367,6 +383,10 @@
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
         setStatus("Rosetta marked that attempt incorrect. I am selecting “" + (label(retryTarget) || "Retry") + "” and will try the exercise again.");
+        return;
+      }
+      if (result.action === "retry") {
+        setStatus("The model requested a retry, but Rosetta has not provided clear incorrect-answer feedback or a readable below-90% score. I will not restart blindly.");
         return;
       }
       const observation = String(result.observation || "I can read the current exercise and its visible controls.").replace(/\s+/g, " ").trim().slice(0, 170);
