@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.3
+
+Fixes same-surface canvas drag-and-drop: a drag can now begin and end at two distinct points on one canvas, while same-element DOM drags remain rejected. Adds regression tests for this distinction.
+
 ## Version 1.6.2
 
 Improves listening exercise support by extracting active native audio/video text-track captions and visible live caption/subtitle regions from the lesson page. The model is instructed to use these lesson-provided transcripts and to wait rather than invent speech when no transcript or caption is available. This does not transcribe raw audio by itself.
