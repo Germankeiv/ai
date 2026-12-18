@@ -1,3 +1,4 @@
+// Regression coverage for the shared extension interaction guards.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../interaction.js");
