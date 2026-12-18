@@ -25,7 +25,7 @@ The first start loads Transformers.js and the Qwen2.5 1.5B Instruct ONNX model f
 
 ## Version 1.3.0
 
-The popup displays a progress bar for completed course activities (one task per completed activity, such as Core Lesson 1 or Grammar 1) and a live status line showing the current action. Speech utterances use browser playback volume 1.0. The upgraded 1.5B model is more capable but needs more memory and a larger first download.
+The popup displays a progress bar for completed course activities (one task per completed activity, such as Core Lesson 1 or Grammar 1) and a live status line that describes what the assistant sees and the specific action it is attempting (for example, the visible question and answer choices, the answer it is selecting, or the Spanish phrase it is speaking). The lesson-page panel also shows a short observation and plan. Speech utterances use browser playback volume 1.0. The upgraded 1.5B model is more capable but needs more memory and a larger first download.
 
 ## Files
 
