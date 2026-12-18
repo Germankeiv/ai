@@ -1,4 +1,6 @@
 (() => {
+  // Only the top-level page owns the assistant; its scanner walks same-origin frames.
+  if (window.top !== window) return;
   if (window.__gkRosettaInstalled) return;
   window.__gkRosettaInstalled = true;
   const MODEL_URL = "https://germankeiv.github.io/ai/web/model.html";
@@ -177,7 +179,7 @@
       if (!frameReady) return reject(Error("AI runtime is still starting"));
       const id = crypto.randomUUID();
       const cleanup = () => { window.removeEventListener("message", receive); clearTimeout(timeout); };
-      const timeout = setTimeout(() => { cleanup(); reject(Error("AI model timed out after 90 seconds")); }, 90000);
+      const timeout = setTimeout(() => { cleanup(); reject(Error("AI model timed out after 5 minutes")); }, 300000);
       function receive(event) {
         if (event.origin !== MODEL_ORIGIN || event.source !== frame.contentWindow || event.data?.id !== id) return;
         cleanup();
