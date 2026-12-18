@@ -14,7 +14,8 @@ async function refresh(){
   const ok=/^https:\/\/(?:[^/]+\.)?rosettastone\.com\//i.test(tab?.url||"");
   $("#status").textContent=ok?"Rosetta Stone tab detected.":"Open a Rosetta Stone lesson in this tab.";
   $("#start").disabled=!ok;$("#pause").disabled=!ok;
-  const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit","gkSessionCompleted","gkTaskStatus"]);
+  const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit","gkSessionCompleted","gkTaskStatus","gkSessionModeVersion"]);
+  if(!s.gkSessionModeVersion){await chrome.storage.local.set({gkSessionLimit:0,gkSessionModeVersion:"continuous-default-v1"});s.gkSessionLimit=0;}
   $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(0,Number(s.gkSessionLimit)||0)));
   $("#model").textContent=s.gkModelState||"AI model: Qwen2.5 1.5B Instruct. First start downloads a larger model.";
   $("#start").textContent=s.gkEnabled?"Assistant is running":"Start automatic practice";
