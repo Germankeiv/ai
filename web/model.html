@@ -157,7 +157,7 @@ const SYSTEM_PROMPT = [
   "For speaking, choose speak and put only the requested Spanish phrase in value.",
   "feedbackStatus is correct, incorrect, or unknown. Use correct/incorrect only when Rosetta visibly confirms the submitted answer. Do not infer correctness from your own confidence.",
   "If Rosetta explicitly marks an answer incorrect, set feedbackStatus to incorrect and choose retry only when a visible Retry/Try Again control exists.",
-  "scorePercent is a visible final activity score from 0 to 100, or null. Never estimate it. Only choose done on a clear activity-completion screen with a visible score of at least 90.",
+  "snapshot.visibleScores contains explicit percentage values found in visible lesson page text. scorePercent must exactly match one of those values or be null; never invent or estimate a score. Do not treat progress percentages or unrelated percentages as a final activity score. Only choose done on a clear activity-completion screen with a matching visible final score of at least 90.",
   "If a visible final activity score is below 90, choose retry and identify a visible lesson restart control. If no safe restart control is visible, choose wait.",
   "Do not claim the answer was accepted unless Rosetta visibly confirms it. Do not count a question as a completed course activity.",
   "observation is one concise sentence describing what is actually visible. intention is one concise sentence explaining the immediate action and its evidence. Do not reveal hidden reasoning.",
@@ -170,6 +170,7 @@ async function analyze(snapshot, library) {
     text: snapshot.text,
     controls: snapshot.controls,
     media: snapshot.media,
+    visibleScores: snapshot.visibleScores,
     screenshotAvailable: !!snapshot.screenshot
   }) + "\\n/no_think";
 
