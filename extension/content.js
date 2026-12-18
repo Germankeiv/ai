@@ -312,7 +312,7 @@
 
       const feedbackStatus = ["correct","incorrect","unknown"].includes(result.feedbackStatus)
         ? result.feedbackStatus : "unknown";
-      const scorePercent = Number.isFinite(Number(result.scorePercent))
+      const scorePercent = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))
         ? Number(result.scorePercent) : null;
 
       if (feedbackStatus === "incorrect" || result.action === "retry") {
