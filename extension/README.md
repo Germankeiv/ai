@@ -12,16 +12,20 @@ This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limi
 
 ## First model download
 
-The first start loads Transformers.js and the Qwen2.5 0.5B Instruct ONNX model from public CDNs/model hosting. The browser caches model assets for later use. This can be a large download and requires an internet connection the first time. WebGPU is attempted first; a slower CPU fallback is attempted if WebGPU initialization fails. Inference is intended to run locally in the browser after download.
+The first start loads Transformers.js and the Qwen2.5 1.5B Instruct ONNX model from public CDNs/model hosting. The browser caches model assets for later use. This is a larger first download (the quantized model can exceed 1 GB) and requires an internet connection the first time. WebGPU is attempted first; a slower CPU fallback is attempted if WebGPU initialization fails. Inference is intended to run locally in the browser after download.
 
 ## Current limitations
 
 - The lesson scanner now checks semantic controls, text fields, open shadow roots, and same-origin embedded lesson frames. It uses the model-selected control index to reduce missed clicks and fills ordinary text inputs, textareas, and editable text regions. It still cannot guarantee support for every Rosetta exercise type (especially drag-and-drop, matching grids, audio waveform tasks, canvas interactions, or complex word tiles).
 - Multi-activity sessions count a course activity only when the model identifies a clear completion screen. If a safe Next/Continue control cannot be identified, the assistant pauses rather than guessing. This flow has passed syntax checks but still needs testing against the user's live Rosetta course.
 - The model may misunderstand a question. It pauses below its confidence threshold and never claims a lesson is complete unless it identifies a completion state.
-- Browser speech synthesis speaks Spanish through the computer's audio output. Rosetta Stone's microphone may not hear that output on every device; operating-system audio routing/headset setup may be needed. This extension does not bypass microphone permissions.
+- Browser speech synthesis speaks Spanish through the computer's audio output at the browser API maximum volume setting (1.0). This does not change Windows master volume or guarantee microphone loopback. Rosetta Stone's microphone may not hear that output on every device; operating-system audio routing/headset setup may be needed. This extension does not bypass microphone permissions.
 - Model/runtime downloads come from third-party public hosting. Review their terms and model license before redistribution. The extension source itself does not bundle the model.
 - The extension does not interact with account settings, payment pages, or unrelated websites.
+
+## Version 1.3.0
+
+The popup displays session progress and the current action. Speech utterances use browser playback volume 1.0. The upgraded 1.5B model is more capable but needs more memory and a larger first download.
 
 ## Files
 
