@@ -31,3 +31,17 @@ test("drag indexes must be distinct, integral, and within the current snapshot",
   assert.equal(globalThis.GKInteraction.validDragIndexes(0, 2, 2), false);
   assert.equal(globalThis.GKInteraction.validDragIndexes(0.5, 1, 2), false);
 });
+
+test("screenshot coordinates stay within the displayed 448 by 448 image", () => {
+  assert.equal(globalThis.GKInteraction.validScreenPoint(0, 0), true);
+  assert.equal(globalThis.GKInteraction.validScreenPoint(447, 447), true);
+  assert.equal(globalThis.GKInteraction.validScreenPoint(448, 200), false);
+  assert.equal(globalThis.GKInteraction.validScreenPoint(-1, 20), false);
+  assert.equal(globalThis.GKInteraction.validScreenPoint(NaN, 20), false);
+});
+
+test("coordinate drags require two distinct valid points", () => {
+  assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 200, 300), true);
+  assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 20, 30), false);
+  assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 448, 300), false);
+});
