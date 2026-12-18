@@ -417,7 +417,7 @@
   });
 
   try { chrome.storage.onChanged.addListener(changes => {
-    if (changes.gkSessionLimit) sessionLimit = Math.min(18, Math.max(1, Number(changes.gkSessionLimit.newValue) || 1));
+    if (changes.gkSessionLimit) sessionLimit = Math.min(18, Math.max(0, Number(changes.gkSessionLimit.newValue) || 0));
     if (changes.gkSessionCompleted) sessionCompleted = Math.max(0, Number(changes.gkSessionCompleted.newValue) || 0);
     if (changes.gkSessionActive) sessionActive = !!changes.gkSessionActive.newValue;
     if (changes.gkLastCompletedSnapshot) lastCompletedSnapshot = changes.gkLastCompletedSnapshot.newValue || "";
