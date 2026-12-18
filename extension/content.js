@@ -5,6 +5,7 @@
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
   let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
+  let sessionLimit = 1, sessionCompleted = 0, sessionActive = false, lastCompletedSnapshot = "";
 
   const style = document.createElement("style");
   style.textContent = "#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:300px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}";
@@ -206,6 +207,39 @@
     }
   }
 
+  async function completeActivity(snapshotKey, snap) {
+    if (snapshotKey === lastCompletedSnapshot) {
+      setStatus("This activity is already counted. Waiting for the next screen…");
+      return;
+    }
+    sessionCompleted += 1;
+    lastCompletedSnapshot = snapshotKey;
+    await chrome.storage.local.set({
+      gkSessionCompleted: sessionCompleted,
+      gkLastCompletedSnapshot: lastCompletedSnapshot
+    });
+    details.textContent = "Completed " + sessionCompleted + " of " + sessionLimit + " course activities.";
+    if (sessionCompleted >= sessionLimit) {
+      sessionActive = false;
+      await chrome.storage.local.set({ gkSessionActive: false });
+      await pause("Finished the selected " + sessionLimit + " course activities.");
+      return;
+    }
+    const nextPattern = /^(next|continue|next activity|continue lesson|go on|start next|next lesson|proceed)$/i;
+    const nextTarget = snap.targets.find(el => {
+      const name = label(el).replace(/\s+/g, " ").trim();
+      return visible(el) && !disabled(el) && nextPattern.test(name);
+    });
+    if (!nextTarget) {
+      await pause("Activity " + sessionCompleted + " is complete, but I could not safely identify the Next/Continue button. Please advance once, then press Start to resume the session.");
+      return;
+    }
+    clickTarget(nextTarget);
+    lastActionKey = snapshotKey;
+    lastActionAt = Date.now();
+    setStatus("Activity " + sessionCompleted + " complete. Opening the next activity…");
+  }
+
   async function pause(message) {
     enabled = false;
     await chrome.storage.local.set({ gkEnabled: false });
@@ -234,7 +268,7 @@
         return;
       }
       if (result.action === "wait") { setStatus("Waiting for the exercise to update…"); return; }
-      if (result.action === "done") { await pause("Lesson appears complete."); return; }
+      if (result.action === "done") { await completeActivity(snapshotKey, snap); return; }
       if (result.action === "speak") { if (!result.value) { await pause("The AI did not provide a phrase to speak."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); const spoke = await speak(result.value); setStatus(spoke ? "Spoke: " + result.value + " — waiting for Rosetta to respond." : "Speech could not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
@@ -282,6 +316,10 @@
   });
 
   chrome.storage.onChanged.addListener(changes => {
+    if (changes.gkSessionLimit) sessionLimit = Math.min(18, Math.max(1, Number(changes.gkSessionLimit.newValue) || 1));
+    if (changes.gkSessionCompleted) sessionCompleted = Math.max(0, Number(changes.gkSessionCompleted.newValue) || 0);
+    if (changes.gkSessionActive) sessionActive = !!changes.gkSessionActive.newValue;
+    if (changes.gkLastCompletedSnapshot) lastCompletedSnapshot = changes.gkLastCompletedSnapshot.newValue || "";
     if (changes.gkEnabled) {
       enabled = !!changes.gkEnabled.newValue;
       if (enabled) lastActionKey = "";
@@ -293,10 +331,14 @@
     if (changes.gkReview) review = !!changes.gkReview.newValue;
   });
 
-  chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview"]).then(settings => {
+  chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkSessionLimit","gkSessionCompleted","gkSessionActive","gkLastCompletedSnapshot"]).then(settings => {
     enabled = !!settings.gkEnabled;
     speech = settings.gkSpeech !== false;
     review = !!settings.gkReview;
+    sessionLimit = Math.min(18, Math.max(1, Number(settings.gkSessionLimit) || 1));
+    sessionCompleted = Math.max(0, Number(settings.gkSessionCompleted) || 0);
+    sessionActive = !!settings.gkSessionActive;
+    lastCompletedSnapshot = settings.gkLastCompletedSnapshot || "";
     toggle.textContent = enabled ? "Pause" : "Start";
     if (enabled) { ensureFrame(); step(); }
   });
