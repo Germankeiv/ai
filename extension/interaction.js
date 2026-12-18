@@ -36,11 +36,23 @@
       (x1 !== x2 || y1 !== y2);
   }
 
+  function extractActiveCaptions(tracks) {
+    if (!Array.isArray(tracks)) return [];
+    return tracks.flatMap(track => {
+      if (!track || track.mode === "disabled") return [];
+      const cues = Array.from(track.activeCues || [])
+        .map(cue => String(cue?.text || "").replace(/\\s+/g, " ").trim())
+        .filter(Boolean);
+      return cues.length ? [{ kind: String(track.kind || ""), language: String(track.language || ""), cues: cues.slice(0, 8) }] : [];
+    });
+  }
+
   globalThis.GKInteraction = Object.freeze({
     isAllowedKey,
     resolveOption,
     validDragIndexes,
     validScreenPoint,
-    validScreenDrag
+    validScreenDrag,
+    extractActiveCaptions
   });
 })();
