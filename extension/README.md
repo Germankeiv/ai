@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.1
+
+Adds screenshot-coordinate clicks and drags for canvas/custom visual exercises when the model can clearly identify the target points in the visible 448×448 lesson screenshot. Coordinates are bounded and review mode asks before these actions.
+
 ## Version 1.6.0
 
 Adds a broader exercise-action layer: picture and text choice, ordinary writing fields, native dropdowns, sequential word-tile/sentence-building selections, matching by successive selections, keyboard-driven controls, and a generic drag-and-drop action using the current visible source and destination controls. The model receives each visible control's state and screen bounds, and drag actions require two distinct current-snapshot control indexes. Adds a shared action-guard module and automated Node tests for safe keyboard keys, exact dropdown matching, and drag-index validation.
