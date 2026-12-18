@@ -26,9 +26,21 @@
       sourceIndex !== targetIndex;
   }
 
+  function validScreenPoint(x, y, size = 448) {
+    return Number.isFinite(x) && Number.isFinite(y) &&
+      x >= 0 && y >= 0 && x < size && y < size;
+  }
+
+  function validScreenDrag(x1, y1, x2, y2, size = 448) {
+    return validScreenPoint(x1, y1, size) && validScreenPoint(x2, y2, size) &&
+      (x1 !== x2 || y1 !== y2);
+  }
+
   globalThis.GKInteraction = Object.freeze({
     isAllowedKey,
     resolveOption,
-    validDragIndexes
+    validDragIndexes,
+    validScreenPoint,
+    validScreenDrag
   });
 })();
