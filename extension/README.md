@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.4
+
+Hardens screenshot privacy: the background worker verifies the active tab is the same Rosetta Stone lesson before and after capture, discards screenshots if the user switches tabs, and prevents concurrent requests from separate Rosetta tabs from sharing one screenshot. The Rosetta URL matcher is shared and regression-tested.
+
 ## Version 1.6.3
 
 Fixes same-surface canvas drag-and-drop: a drag can now begin and end at two distinct points on one canvas, while same-element DOM drags remain rejected. Adds regression tests for this distinction.
