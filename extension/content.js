@@ -5,7 +5,8 @@
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
   let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
-  let sessionLimit = 1, sessionCompleted = 0, sessionActive = false, lastCompletedSnapshot = "";
+  let sessionLimit = 0, sessionCompleted = 0, sessionActive = false, lastCompletedSnapshot = "";
+  const MINIMUM_SCORE = 90;
 
   // A reload/update can invalidate an already-open page's extension context.
   // Treat storage calls as best-effort so stale content scripts never leak
@@ -44,6 +45,14 @@
     void safeStorageSet({ gkTaskStatus: String(message).slice(0, 420) });
   };
 
+  window.addEventListener("message", event => {
+    if (event.origin !== MODEL_ORIGIN || !frame || event.source !== frame.contentWindow) return;
+    if (event.data?.type !== "GK_MODEL_STATUS") return;
+    const message = String(event.data.message || "AI runtime status updated.").slice(0, 220);
+    void safeStorageSet({ gkModelState: message });
+    if (enabled) setStatus(message);
+  });
+
   function ensureFrame() {
     if (frame) return;
     frame = document.createElement("iframe");
@@ -51,7 +60,7 @@
     frame.title = "GermanKeiv local AI model";
     frame.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px;border:0";
     document.documentElement.append(frame);
-    frame.addEventListener("load", () => { frameReady = true; setStatus("AI runtime loaded. Preparing model…"); });
+    frame.addEventListener("load", () => { frameReady = true; setStatus("AI runtime loaded. Preparing model…"); if (enabled) step(); });
   }
 
   function documents() {
@@ -246,18 +255,18 @@
   }
 
   async function completeActivity(snapshotKey, snap) {
-    if (snapshotKey === lastCompletedSnapshot) {
-      setStatus("This activity is already counted. Waiting for the next screen…");
-      return;
+    if (snapshotKey !== lastCompletedSnapshot) {
+      sessionCompleted += 1;
+      lastCompletedSnapshot = snapshotKey;
+      await safeStorageSet({
+        gkSessionCompleted: sessionCompleted,
+        gkLastCompletedSnapshot: lastCompletedSnapshot
+      });
     }
-    sessionCompleted += 1;
-    lastCompletedSnapshot = snapshotKey;
-    await safeStorageSet({
-      gkSessionCompleted: sessionCompleted,
-      gkLastCompletedSnapshot: lastCompletedSnapshot
-    });
-    details.textContent = "Completed " + sessionCompleted + " of " + sessionLimit + " course activities.";
-    if (sessionCompleted >= sessionLimit) {
+    details.textContent = sessionLimit > 0
+      ? "Completed " + sessionCompleted + " of " + sessionLimit + " course activities."
+      : "Completed " + sessionCompleted + " course activities. Continuous mode is on.";
+    if (sessionLimit > 0 && sessionCompleted >= sessionLimit) {
       sessionActive = false;
       await safeStorageSet({ gkSessionActive: false });
       await pause("Finished the selected " + sessionLimit + " course activities.");
@@ -269,7 +278,7 @@
       return visible(el) && !disabled(el) && nextPattern.test(name);
     });
     if (!nextTarget) {
-      await pause("Activity " + sessionCompleted + " is complete, but I could not safely identify the Next/Continue button. Please advance once, then press Start to resume the session.");
+      setStatus("Activity " + sessionCompleted + " is complete. I cannot safely identify Next/Continue yet, so I will keep watching while you advance the page.");
       return;
     }
     clickTarget(nextTarget);
@@ -315,10 +324,11 @@
       const scorePercent = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))
         ? Number(result.scorePercent) : null;
 
-      if (feedbackStatus === "incorrect" || result.action === "retry") {
-        const retryTarget = findTarget(result, snap) || snap.targets.find(el =>
-          visible(el) && !disabled(el) && /\\b(try again|retry|restart|start over|repeat)\\b/i.test(label(el))
-        );
+      if (feedbackStatus === "incorrect") {
+        const retryPattern = /\b(try again|retry|repeat answer|repeat)\b/i;
+        const retryTarget = snap.targets.find(el =>
+          visible(el) && !disabled(el) && retryPattern.test(label(el))
+        ) || findTarget(result, snap);
         if (!retryTarget) {
           setStatus("Rosetta appears to have marked that answer incorrect, but I cannot see a safe Retry/Restart control. I will keep checking this screen.");
           return;
@@ -338,10 +348,11 @@
           setStatus("The activity looks finished, but I cannot verify a visible percentage score. I will not count it as complete until the score is readable.");
           return;
         }
-        if (scorePercent < 90) {
-          const restartTarget = findTarget(result, snap) || snap.targets.find(el =>
-            visible(el) && !disabled(el) && /\\b(restart lesson|restart|try again|start over|repeat lesson)\\b/i.test(label(el))
-          );
+        if (scorePercent < MINIMUM_SCORE) {
+          const restartPattern = /\b(restart lesson|restart|try again|start over|repeat lesson)\b/i;
+          const restartTarget = snap.targets.find(el =>
+            visible(el) && !disabled(el) && restartPattern.test(label(el))
+          ) || findTarget(result, snap);
           if (!restartTarget) {
             setStatus("The visible score is " + scorePercent + "%. I need a lesson restart control to retry, but I cannot safely identify one yet. I will keep checking.");
             return;
@@ -356,7 +367,7 @@
         await completeActivity(snapshotKey, snap);
         return;
       }
-      if (result.action === "speak") { if (!result.value) { await pause("I identified a speaking exercise, but no Spanish phrase was provided."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
+      if (result.action === "speak") { if (!result.value) { setStatus("I identified a speaking exercise, but the phrase is unclear. I will keep checking instead of stopping."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
       if (!target) {
@@ -375,7 +386,7 @@
         lastActionAt = Date.now();
         setStatus("I see: " + observation + " — I am selecting “" + (label(target) || "the answer") + "”. " + (intention || "Then I will check whether Rosetta advances."));
       } else if (result.action === "type") {
-        if (!textField(target)) { await pause("The AI did not identify a supported writing field."); return; }
+        if (!textField(target)) { setStatus("The AI did not identify a supported writing field. I will keep checking for the correct field."); return; }
         typeAnswer(target, result.value);
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
@@ -425,7 +436,7 @@
     enabled = !!settings.gkEnabled;
     speech = settings.gkSpeech !== false;
     review = !!settings.gkReview;
-    sessionLimit = Math.min(18, Math.max(1, Number(settings.gkSessionLimit) || 1));
+    sessionLimit = Math.min(18, Math.max(0, Number(settings.gkSessionLimit) || 0));
     sessionCompleted = Math.max(0, Number(settings.gkSessionCompleted) || 0);
     sessionActive = !!settings.gkSessionActive;
     lastCompletedSnapshot = settings.gkLastCompletedSnapshot || "";
