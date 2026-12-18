@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.4.3
+
+Fixes the live settings listener so the default unlimited/continuous session remains unlimited after the popup starts the assistant.
+
 ## Version 1.4.2
 
 Fixes the model runtime URL to the actual `web/model.html` location published by GitHub Pages. The Pages workflow now redeploys when files under `web/` change, so model-runtime updates are not left unpublished.
