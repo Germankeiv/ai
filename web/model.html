@@ -52,6 +52,30 @@ function loadingProgress(stage, info) {
   }
 }
 
+async function loadTextBackup(pipeline) {
+  if (textGenerator) return textGenerator;
+  const modelId = "onnx-community/Qwen2.5-1.5B-Instruct";
+  try {
+    textGenerator = await pipeline("text-generation", modelId, {
+      device: "webgpu",
+      dtype: "q4f16",
+      progress_callback: info => loadingProgress("Text backup", info)
+    });
+  } catch (webgpuError) {
+    reportStatus("Text backup is using CPU/WASM after WebGPU failed: " + String(webgpuError?.message || webgpuError).slice(0, 100), "fallback");
+    textGenerator = await pipeline("text-generation", modelId, {
+      device: "wasm",
+      dtype: "q4",
+      progress_callback: info => loadingProgress("Text backup", info)
+    });
+  }
+  activeMode = "text";
+  visionModel = null;
+  processor = null;
+  reportStatus("Qwen2.5 text-only backup ready. Picture questions need visible text descriptions.", "fallback");
+  return textGenerator;
+}
+
 async function loadModels() {
   if (loading) return loading;
   loading = (async () => {
@@ -79,28 +103,14 @@ async function loadModels() {
       reportStatus("Visual model could not start (" + String(visionError.message || visionError).slice(0, 120) + "). Loading text-only backup…", "fallback");
       processor = null;
       visionModel = null;
-      try {
-        textGenerator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", {
-          device: "webgpu",
-          dtype: "q4f16",
-          progress_callback: info => loadingProgress("Text backup", info)
-        });
-      } catch (_) {
-        textGenerator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", {
-          device: "wasm",
-          dtype: "q4",
-          progress_callback: info => loadingProgress("Text backup", info)
-        });
-      }
-      activeMode = "text";
-      reportStatus("Qwen2.5 1.5B text-only backup ready. Picture questions may need visible text descriptions.", "fallback");
+      await loadTextBackup(pipeline);
     }
     return { AutoProcessor, Qwen3_5ForConditionalGeneration, RawImage, pipeline, env };
   })();
   try { return await loading; }
   catch (error) {
     loading = null;
-    reportStatus("AI model error: " + String(error.message || error), "error");
+    reportStatus("AI model error: " + String(error?.message || error || "Unknown model error") + (error?.stack ? " | " + String(error.stack).split("\n").slice(0, 3).join(" ").slice(0, 260) : ""), "error");
     throw error;
   }
 }
@@ -175,6 +185,7 @@ async function analyze(snapshot, library) {
   }) + "\\n/no_think";
 
   if (activeMode === "vision" && visionModel && processor) {
+    try {
     const { RawImage } = library;
     let image = null;
     if (snapshot.screenshot) {
@@ -202,6 +213,11 @@ async function analyze(snapshot, library) {
     const generated = output.slice(null, [inputs.input_ids.dims.at(-1), null]);
     const decoded = processor.batch_decode(generated, { skip_special_tokens: true });
     return parseResult(String(decoded[0] || ""));
+    } catch (visionAnalysisError) {
+      const reason = String(visionAnalysisError?.message || visionAnalysisError || "Unknown visual inference error").slice(0, 150);
+      reportStatus("Visual analysis failed (" + reason + "). Switching to text-only backup…", "fallback");
+      await loadTextBackup(library.pipeline);
+    }
   }
 
   if (!textGenerator) throw Error("No compatible AI model is available.");
