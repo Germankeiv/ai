@@ -281,8 +281,8 @@
         await pause("I inspected the page, but I am not confident enough to choose an answer safely. Please check the exercise.");
         return;
       }
-      const observation = String(result.observation || "I can read the current exercise and its visible controls.").replace(/\\s+/g, " ").trim().slice(0, 170);
-      const intention = String(result.intention || "").replace(/\\s+/g, " ").trim().slice(0, 170);
+      const observation = String(result.observation || "I can read the current exercise and its visible controls.").replace(/\s+/g, " ").trim().slice(0, 170);
+      const intention = String(result.intention || "").replace(/\s+/g, " ").trim().slice(0, 170);
       details.textContent = "I see: " + observation + (intention ? " | Plan: " + intention : "");
       if (result.action === "wait") { setStatus("I see: " + observation + " — " + (intention || "I am waiting for the lesson to finish loading or become clearer.")); return; }
       if (result.action === "done") { setStatus("I see: " + observation + " — " + (intention || "This activity appears complete. Checking the next step.")); await completeActivity(snapshotKey, snap); return; }
