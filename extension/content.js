@@ -268,6 +268,95 @@
     target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent("keyup", init));
   }
 
+  function resolveScreenPoint(x, y) {
+    if (!globalThis.GKInteraction.validScreenPoint(x, y)) return null;
+    let doc = document;
+    let localX = x / 448 * window.innerWidth;
+    let localY = y / 448 * window.innerHeight;
+    for (let depth = 0; depth < 8; depth++) {
+      const el = doc.elementFromPoint(localX, localY);
+      if (!el) return null;
+      if ((el.tagName === "IFRAME" || el.tagName === "FRAME") && el.contentDocument) {
+        const rect = el.getBoundingClientRect();
+        localX -= rect.left;
+        localY -= rect.top;
+        doc = el.contentDocument;
+        continue;
+      }
+      if (el.closest && el.closest("#gk-panel")) return null;
+      const view = doc.defaultView;
+      const cursor = view.getComputedStyle(el).cursor;
+      const role = el.getAttribute("role") || "";
+      const testId = el.getAttribute("data-testid") || "";
+      const potentiallyInteractive = el.tagName === "CANVAS" || el.draggable ||
+        ["button","a","input","textarea","select","label","summary"].includes(el.tagName.toLowerCase()) ||
+        ["button","radio","option","checkbox","gridcell","listitem","switch","tab"].includes(role) ||
+        cursor === "pointer" || /drop|target|zone|tile|card/i.test(testId);
+      if (!potentiallyInteractive) return null;
+      const rect = el.getBoundingClientRect();
+      return { el, doc, view, x: localX, y: localY, rect };
+    }
+    return null;
+  }
+
+  function dispatchPointerMouse(point, type, buttons) {
+    const { el, view, x, y } = point;
+    if (typeof view.PointerEvent === "function") {
+      el.dispatchEvent(new view.PointerEvent("pointer" + type, {
+        bubbles: true, cancelable: true, view, clientX: x, clientY: y,
+        button: 0, buttons, pointerId: 1, pointerType: "mouse", isPrimary: true
+      }));
+    }
+    el.dispatchEvent(new view.MouseEvent(type, {
+      bubbles: true, cancelable: true, view, clientX: x, clientY: y,
+      button: 0, buttons
+    }));
+  }
+
+  function clickAt(x, y) {
+    const point = resolveScreenPoint(x, y);
+    if (!point) throw Error("The selected screenshot point is not on a supported lesson control.");
+    try { point.el.focus({ preventScroll: true }); } catch (_) {}
+    dispatchPointerMouse(point, "down", 1);
+    dispatchPointerMouse(point, "up", 0);
+    point.el.dispatchEvent(new point.view.MouseEvent("click", {
+      bubbles: true, cancelable: true, view: point.view,
+      clientX: point.x, clientY: point.y, button: 0, buttons: 0
+    }));
+    return point.el;
+  }
+
+  function dragAt(x1, y1, x2, y2) {
+    if (!globalThis.GKInteraction.validScreenDrag(x1, y1, x2, y2)) {
+      throw Error("The screenshot drag coordinates are invalid.");
+    }
+    const source = resolveScreenPoint(x1, y1);
+    const destination = resolveScreenPoint(x2, y2);
+    if (!source || !destination || source.el === destination.el) {
+      throw Error("The drag source or destination is not a supported lesson control.");
+    }
+    const transfer = typeof source.view.DataTransfer === "function" ? new source.view.DataTransfer() : null;
+    if (transfer) {
+      try { transfer.setData("text/plain", label(source.el)); transfer.effectAllowed = "move"; transfer.dropEffect = "move"; } catch (_) {}
+    }
+    const dragEvent = (point, name) => {
+      try {
+        const event = new point.view.DragEvent(name, { bubbles: true, cancelable: true, dataTransfer: transfer });
+        point.el.dispatchEvent(event);
+      } catch (_) {
+        point.el.dispatchEvent(new point.view.MouseEvent(name, { bubbles: true, cancelable: true, view: point.view, clientX: point.x, clientY: point.y, button: 0, buttons: 1 }));
+      }
+    };
+    dragEvent(source, "dragstart");
+    dispatchPointerMouse(source, "down", 1);
+    dispatchPointerMouse(destination, "move", 1);
+    dragEvent(destination, "dragenter");
+    dragEvent(destination, "dragover");
+    dragEvent(destination, "drop");
+    dispatchPointerMouse(destination, "up", 0);
+    dragEvent(source, "dragend");
+  }
+
   function speak(value) {
     if (!speech || !value) return Promise.resolve(false);
     return new Promise(resolve => {
@@ -403,7 +492,7 @@
       const result = await askModel({ ...snap.payload, screenshot });
       if (!enabled) return;
       if (!result || !Number.isFinite(Number(result.confidence)) ||
-          !["click","type","select","drag","key","speak","wait","retry","done"].includes(result.action)) {
+          !["click","type","select","drag","drag_at","click_at","key","speak","wait","retry","done"].includes(result.action)) {
         setStatus("I cannot read the lesson feedback clearly yet. I will keep checking instead of guessing.");
         return;
       }
@@ -482,6 +571,38 @@
       }
       if (result.action === "speak") { if (!result.value) { setStatus("I identified a speaking exercise, but the phrase is unclear. I will keep checking instead of stopping."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
 
+      if (result.action === "click_at") {
+        const x = Number(result.x), y = Number(result.y);
+        if (!globalThis.GKInteraction.validScreenPoint(x, y)) {
+          setStatus("The AI's screenshot click point is outside the visible lesson image. I will inspect again.");
+          return;
+        }
+        if (review && !confirm("GermanKeiv AI proposes to click the lesson at the selected screenshot point. Continue?")) {
+          await pause("Paused for review.");
+          return;
+        }
+        const clicked = clickAt(x, y);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("I clicked the visible lesson control at the identified screen position (" + label(clicked).slice(0, 70) + "). I will check the response.");
+        return;
+      }
+      if (result.action === "drag_at") {
+        const x1 = Number(result.x1), y1 = Number(result.y1), x2 = Number(result.x2), y2 = Number(result.y2);
+        if (!globalThis.GKInteraction.validScreenDrag(x1, y1, x2, y2)) {
+          setStatus("The AI's screenshot drag points are invalid. I will inspect the exercise again.");
+          return;
+        }
+        if (review && !confirm("GermanKeiv AI proposes to drag one lesson item to another. Continue?")) {
+          await pause("Paused for review.");
+          return;
+        }
+        dragAt(x1, y1, x2, y2);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("I attempted the visible drag-and-drop movement. I will wait for Rosetta to confirm the result.");
+        return;
+      }
       if (result.action === "drag") {
         const destination = findTarget(result, snap);
         const sourceIndex = Number(result.sourceIndex);
