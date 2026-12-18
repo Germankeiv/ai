@@ -162,12 +162,24 @@
     return { targets, payload: { title: document.title, text: texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000), controls, media } };
   }
 
+  let lastScreenshotRequestAt = 0;
+  const SCREENSHOT_REQUEST_COOLDOWN_MS = 2500;
   async function captureScreenshot() {
     try {
       if (!extensionContextAlive()) return null;
+      const remaining = SCREENSHOT_REQUEST_COOLDOWN_MS - (Date.now() - lastScreenshotRequestAt);
+      if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+      lastScreenshotRequestAt = Date.now();
       const response = await chrome.runtime.sendMessage({ type: "GK_CAPTURE_ROSETTA_SCREEN" });
       if (response?.dataUrl) return response.dataUrl;
-      if (response?.error) setStatus("Visual capture unavailable: " + String(response.error).slice(0, 150));
+      if (response?.error) {
+        const message = String(response.error);
+        if (/MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND|quota|rate.?limit/i.test(message)) {
+          setStatus("Screenshot limit reached. I am waiting before trying visual capture again; I can still read visible lesson text.");
+        } else {
+          setStatus("Visual capture unavailable: " + message.slice(0, 150));
+        }
+      }
     } catch (error) {
       setStatus("Visual capture unavailable: " + String(error.message || error).slice(0, 150));
     }
