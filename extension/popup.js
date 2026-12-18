@@ -17,7 +17,7 @@ async function refresh(){
   const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit","gkSessionCompleted","gkTaskStatus","gkSessionModeVersion"]);
   if(!s.gkSessionModeVersion){await chrome.storage.local.set({gkSessionLimit:0,gkSessionModeVersion:"continuous-default-v1"});s.gkSessionLimit=0;}
   $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(0,Number(s.gkSessionLimit)||0)));
-  $("#model").textContent=s.gkModelState||"AI model: Qwen2.5 1.5B Instruct. First start downloads a larger model.";
+  $("#model").textContent=s.gkModelState||"AI model: Qwen3.5 0.8B visual model, with Qwen2.5 1.5B text-only fallback. First start downloads the visual model.";
   $("#start").textContent=s.gkEnabled?"Assistant is running":"Start automatic practice";
   paintProgress(s);
 }
