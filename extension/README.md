@@ -1,6 +1,6 @@
 # GermanKeiv AI — Edge / Chrome extension
 
-## Version 1.6.5
+## Version 1.6.6\n\nAdds runtime recovery: if visual inference fails while a lesson is running, the assistant attempts to load and use the text-only backup instead of immediately pausing. The popup also handles an unavailable active-tab result without destructuring an undefined value.\n\n## Version 1.6.5
 
 Hardens score verification: the model can only report a percentage that is independently present in visible lesson text, reducing invented or misread scores from triggering a lesson restart or completion.
 
