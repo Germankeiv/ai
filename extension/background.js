@@ -1,3 +1,5 @@
+importScripts("interaction.js");
+
 // Captures only the currently active Rosetta Stone tab after the user starts the extension.
 // Screenshots are passed to the in-browser model and are not uploaded by this worker.
 // Serialize capture requests and stay comfortably below Chromium's capture quota.
@@ -8,12 +10,10 @@ const QUOTA_RETRY_DELAY_MS = 1800;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const ROSETTA_URL = /^https:\/\/(?:[^/]+\.)?rosettastone\.com\//i;
-
 async function activeRosettaTabMatches(windowId, tabId) {
   const tabs = await chrome.tabs.query({ active: true, windowId });
   const active = tabs[0];
-  return !!(active && active.id === tabId && ROSETTA_URL.test(active.url || ""));
+  return !!(active && active.id === tabId && globalThis.GKInteraction.isRosettaUrl(active.url || ""));
 }
 
 async function captureForWindow(windowId, tabId, retryOnQuota = true) {
@@ -50,7 +50,7 @@ async function captureForWindow(windowId, tabId, retryOnQuota = true) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== "GK_CAPTURE_ROSETTA_SCREEN") return;
-  if (!sender.tab || !Number.isInteger(sender.tab.windowId) || !Number.isInteger(sender.tab.id) || !ROSETTA_URL.test(sender.tab.url || "")) {
+  if (!sender.tab || !Number.isInteger(sender.tab.windowId) || !Number.isInteger(sender.tab.id) || !globalThis.GKInteraction.isRosettaUrl(sender.tab.url || "")) {
     sendResponse({ error: "The active lesson tab could not be identified." });
     return;
   }
