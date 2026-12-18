@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.5.2
+
+Fixes Chromium screenshot-capture quota errors by serializing screenshot requests in the service worker, enforcing a minimum interval between captures, retrying quota responses once after a cooldown, and adding a content-script cooldown. When visual capture is temporarily unavailable, the assistant can continue analyzing visible lesson text instead of repeatedly requesting screenshots.
+
 ## Version 1.5.1
 
 Adds visible download/loading progress for the Qwen3.5 processor and visual model, including percentage and downloaded-byte totals when the hosting library provides them. The status now identifies which loading stage is active instead of leaving the lesson panel on a generic loading message.
