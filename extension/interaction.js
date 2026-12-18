@@ -77,6 +77,7 @@
     validScreenPoint,
     validScreenDrag,
     canDragBetweenElements,
-    extractActiveCaptions
+    extractActiveCaptions,
+    extractVisibleScores
   });
 })();
