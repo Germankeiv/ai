@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.4.0
+
+Adds feedback-aware retries: explicit incorrect-answer feedback triggers a visible Retry/Try Again control, and a visible final activity score below 90% triggers a lesson restart when a safe restart control is available. Activities are counted complete only when an explicit visible score of at least 90% is detected. When feedback or controls are unclear, the assistant keeps checking rather than guessing. The user-controlled Stop/Pause controls remain available.
+
 ## Version 1.3.2
 
 This release makes storage updates best-effort and catches failures caused by an extension context being invalidated during an Edge reload or update. If the extension is reloaded, refresh the Rosetta Stone tab so it receives the new content script.
