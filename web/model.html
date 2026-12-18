@@ -73,7 +73,7 @@ function parseResult(raw) {
     const ch = raw[i];
     if (quoted) {
       if (escaped) escaped = false;
-      else if (ch === "\\\\") escaped = true;
+      else if (ch === "\\") escaped = true;
       else if (ch === '"') quoted = false;
       continue;
     }
@@ -168,7 +168,7 @@ async function analyze(snapshot, library) {
 window.addEventListener("message", async event => {
   if (event.source !== parent) return;
   const origin = String(event.origin || "");
-  const isRosettaOrigin = /^https:\\/\\/(?:[^/]+\\.)?rosettastone\\.com$/i.test(origin);
+  const isRosettaOrigin = /^https:\/\/(?:[^/]+\.)?rosettastone\.com$/i.test(origin);
   if (!origin.startsWith("chrome-extension://") && !origin.startsWith("moz-extension://") &&
       origin !== "https://germankeiv.github.io" && !isRosettaOrigin) return;
   const data = event.data;
