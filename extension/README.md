@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.4.4
+
+On the first popup open after upgrading, migrates existing installations to continuous practice mode once. Any activity limit the user selects afterward is preserved.
+
 ## Version 1.4.3
 
 Fixes the live settings listener so the default unlimited/continuous session remains unlimited after the popup starts the assistant.
