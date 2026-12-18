@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GermanKeiv AI</title><link rel="stylesheet" href="popup.css"></head>
-<body><header><div class="logo">GK</div><div><strong>GermanKeiv AI</strong><small>ROSETTA STONE ASSISTANT</small></div></header>
+<body><header><div class="logo">GK</div><div><strong>GermanKeiv AI</strong><small>ROSETTA STONE ASSISTANT · VERSION 1.3.0</small></div></header>
 <main><div class="status" id="status">Checking Rosetta Stone tab…</div>
 <label class="toggle" for="lessonCount">Activities to complete</label><select id="lessonCount" aria-label="Number of course activities"><option value="1" selected>1 activity</option><option value="2">2 activities</option><option value="3">3 activities</option><option value="4">4 activities</option><option value="5">5 activities</option><option value="6">6 activities</option><option value="7">7 activities</option><option value="8">8 activities</option><option value="9">9 activities</option><option value="10">10 activities</option><option value="11">11 activities</option><option value="12">12 activities</option><option value="13">13 activities</option><option value="14">14 activities</option><option value="15">15 activities</option><option value="16">16 activities</option><option value="17">17 activities</option><option value="18">18 activities</option></select>
-<button id="start" class="primary">Start automatic practice</button><button id="pause">Pause assistant</button>
+<button id="start" class="primary">Start automatic practice</button><button id="pause">Pause assistant</button><section class="progress-card"><div class="progress-head"><strong>Tasks completed</strong><span id="progressText">0 / 1</span></div><progress id="taskProgress" max="1" value="0"></progress><div class="doing"><strong>What it is doing</strong><span id="doingText">Waiting for you to start.</span></div></section>
 <label class="toggle"><input type="checkbox" id="speech" checked> Speak Spanish answers</label>
 <label class="toggle"><input type="checkbox" id="review"> Ask before each answer</label>
-<div class="note" id="model">AI model: not loaded yet. The first start downloads the model once (large download).</div>
+<div class="note" id="model">AI model 1.3.0: Qwen2.5 1.5B Instruct. First start downloads a larger model.</div>
 <div class="note">Only runs on Rosetta Stone pages. It pauses when confidence is low. Speech synthesis may not be heard by Rosetta's microphone on every computer.</div>
 </main><script src="popup.js"></script></body></html>
