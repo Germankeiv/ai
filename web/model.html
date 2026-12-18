@@ -120,30 +120,39 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 async function analyze(snapshot, library) {
-  const prompt = SYSTEM_PROMPT + "\n\nCURRENT LESSON SNAPSHOT:\n" + JSON.stringify({
+  const userPrompt = "CURRENT ROSETTA STONE LESSON SNAPSHOT (JSON):\\n" + JSON.stringify({
     title: snapshot.title,
     text: snapshot.text,
     controls: snapshot.controls,
     media: snapshot.media,
     screenshotAvailable: !!snapshot.screenshot
-  }) + "\n/no_think";
+  }) + "\\n/no_think";
 
   if (activeMode === "vision" && visionModel && processor) {
     const { RawImage } = library;
-    let conversation, image = null;
+    let image = null;
     if (snapshot.screenshot) {
-      image = await RawImage.read(snapshot.screenshot);
-      image = image.resize(448, 448);
-      conversation = [{ role: "user", content: [
-        { type: "image" },
-        { type: "text", text: prompt }
-      ] }];
-    } else {
-      conversation = [{ role: "user", content: prompt }];
+      try {
+        image = await RawImage.read(snapshot.screenshot);
+        image = image.resize(448, 448);
+      } catch (error) {
+        reportStatus("I could not decode the lesson screenshot. Continuing with visible page text…", "fallback");
+      }
     }
+    const userContent = image
+      ? [{ type: "image" }, { type: "text", text: userPrompt }]
+      : userPrompt + "\\nNo screenshot was available. Use only the supplied page text and controls; do not guess what pictures show.";
+    const conversation = [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: userContent }
+    ];
     const formatted = processor.apply_chat_template(conversation, { add_generation_prompt: true });
     const inputs = image ? await processor(formatted, image) : await processor(formatted);
-    const output = await visionModel.generate({ ...inputs, max_new_tokens: 420, do_sample: false });
+    const output = await visionModel.generate({
+      ...inputs,
+      max_new_tokens: 420,
+      do_sample: false
+    });
     const generated = output.slice(null, [inputs.input_ids.dims.at(-1), null]);
     const decoded = processor.batch_decode(generated, { skip_special_tokens: true });
     return parseResult(String(decoded[0] || ""));
@@ -151,8 +160,8 @@ async function analyze(snapshot, library) {
 
   if (!textGenerator) throw Error("No compatible AI model is available.");
   const messages = [
-    { role: "system", content: SYSTEM_PROMPT + " You are in text-only fallback mode; do not claim to see the screenshot." },
-    { role: "user", content: prompt }
+    { role: "system", content: SYSTEM_PROMPT + " You are in text-only fallback mode. You cannot see pictures or hear lesson audio; do not claim otherwise." },
+    { role: "user", content: userPrompt + "\\nUse only visible page text and controls. If the answer depends on a picture or audio that has no transcript, choose wait.\\n/no_think" }
   ];
   const output = await textGenerator(messages, {
     max_new_tokens: 420,
