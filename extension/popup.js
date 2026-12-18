@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 $("#version").textContent=chrome.runtime.getManifest().version;
-async function activeTab(){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});return tab}
+async function activeTab(){try{const tabs=await chrome.tabs.query({active:true,lastFocusedWindow:true});return Array.isArray(tabs)?tabs[0]:undefined}catch(_){return undefined}}
 function paintProgress(s){
   const limit=Math.min(18,Math.max(0,Number(s.gkSessionLimit)||0));
   const completed=Math.max(0,Number(s.gkSessionCompleted)||0);
