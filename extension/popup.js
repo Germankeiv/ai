@@ -5,7 +5,7 @@ async function refresh(){
   const ok=/^https:\/\/(?:[^/]+\.)?rosettastone\.com\//i.test(tab?.url||"");
   $("#status").textContent=ok?"Rosetta Stone tab detected.":"Open a Rosetta Stone lesson in this tab.";
   $("#start").disabled=!ok;$("#pause").disabled=!ok;
-  const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState"]);
+  const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit"]);
   $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(1,Number(s.gkSessionLimit)||1)));
   $("#model").textContent=s.gkModelState||"AI model: not loaded yet. The first start downloads the model once (large download).";
   $("#start").textContent=s.gkEnabled?"Assistant is running":"Start automatic practice";
