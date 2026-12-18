@@ -186,7 +186,9 @@
           bounds: { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) } });
       }
     });
-    const pageText = texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000);\n    const visibleScores = globalThis.GKInteraction.extractVisibleScores(pageText);\n    return { targets, payload: { title: document.title, text: pageText, controls, media, visibleScores } };
+    const pageText = texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000);
+    const visibleScores = globalThis.GKInteraction.extractVisibleScores(pageText);
+    return { targets, payload: { title: document.title, text: pageText, controls, media, visibleScores } };
   }
 
   let lastScreenshotRequestAt = 0;
@@ -525,7 +527,9 @@
 
       const feedbackStatus = ["correct","incorrect","unknown"].includes(result.feedbackStatus)
         ? result.feedbackStatus : "unknown";
-      const reportedScore = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))\n        ? Number(result.scorePercent) : null;\n      const scorePercent = reportedScore !== null && snap.payload.visibleScores.includes(reportedScore)\n        ? reportedScore : null;
+      const reportedScore = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))
+        ? Number(result.scorePercent) : null;
+      const scorePercent = reportedScore !== null && snap.payload.visibleScores.includes(reportedScore)\n        ? reportedScore : null;
 
       if (result.action === "retry" && scorePercent !== null && scorePercent < MINIMUM_SCORE) {
         const restartPattern = /\b(restart lesson|restart|try again|start over|repeat lesson)\b/i;
