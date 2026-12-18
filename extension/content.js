@@ -130,6 +130,33 @@
     const targets = [], controls = [], texts = [], media = [];
     documents().forEach((doc, frameIndex) => {
       texts.push((doc.body && doc.body.innerText || "").slice(0, 5500));
+
+      // Read captions/transcripts exposed by the lesson itself.
+      for (const mediaEl of doc.querySelectorAll("audio,video")) {
+        const tracks = [];
+        try {
+          for (const track of Array.from(mediaEl.textTracks || [])) {
+            if (track.mode === "disabled") continue;
+            const cues = Array.from(track.activeCues || []).map(cue => String(cue.text || "").trim()).filter(Boolean);
+            if (cues.length) tracks.push({ kind: track.kind || "", language: track.language || "", cues: cues.slice(0, 8) });
+          }
+        } catch (_) {}
+        media.push({
+          frame: frameIndex,
+          type: mediaEl.tagName.toLowerCase(),
+          label: [mediaEl.getAttribute("aria-label"), mediaEl.getAttribute("title")].filter(Boolean).join(" "),
+          paused: !!mediaEl.paused,
+          currentTime: Number.isFinite(mediaEl.currentTime) ? Math.round(mediaEl.currentTime * 10) / 10 : null,
+          duration: Number.isFinite(mediaEl.duration) ? Math.round(mediaEl.duration * 10) / 10 : null,
+          captions: tracks
+        });
+      }
+      for (const live of doc.querySelectorAll("[aria-live], [role='status'], [role='alert'], [class*='caption' i], [class*='subtitle' i], [data-testid*='caption' i], [data-testid*='subtitle' i]")) {
+        if (!visible(live)) continue;
+        const caption = String(live.innerText || live.textContent || "").replace(/\\s+/g, " ").trim();
+        if (caption && caption.length <= 700) media.push({ frame: frameIndex, type: "visible-caption", description: caption });
+      }
+
       for (const visual of doc.querySelectorAll("img,svg,[role='img']")) {
         if (!visible(visual)) continue;
         const description = [
