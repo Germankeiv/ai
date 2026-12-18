@@ -1,4 +1,5 @@
 const $=s=>document.querySelector(s);
+$("#version").textContent=chrome.runtime.getManifest().version;
 async function activeTab(){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});return tab}
 function paintProgress(s){
   const limit=Math.min(18,Math.max(1,Number(s.gkSessionLimit)||1));
@@ -15,7 +16,7 @@ async function refresh(){
   $("#start").disabled=!ok;$("#pause").disabled=!ok;
   const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit","gkSessionCompleted","gkTaskStatus"]);
   $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(1,Number(s.gkSessionLimit)||1)));
-  $("#model").textContent=s.gkModelState||"AI model 1.3.0: Qwen2.5 1.5B Instruct. First start downloads a larger model.";
+  $("#model").textContent=s.gkModelState||"AI model: Qwen2.5 1.5B Instruct. First start downloads a larger model.";
   $("#start").textContent=s.gkEnabled?"Assistant is running":"Start automatic practice";
   paintProgress(s);
 }
