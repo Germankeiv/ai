@@ -133,14 +133,9 @@
 
       // Read captions/transcripts exposed by the lesson itself.
       for (const mediaEl of doc.querySelectorAll("audio,video")) {
-        const tracks = [];
-        try {
-          for (const track of Array.from(mediaEl.textTracks || [])) {
-            if (track.mode === "disabled") continue;
-            const cues = Array.from(track.activeCues || []).map(cue => String(cue.text || "").trim()).filter(Boolean);
-            if (cues.length) tracks.push({ kind: track.kind || "", language: track.language || "", cues: cues.slice(0, 8) });
-          }
-        } catch (_) {}
+        let tracks = [];
+        try { tracks = globalThis.GKInteraction.extractActiveCaptions(Array.from(mediaEl.textTracks || [])); }
+        catch (_) { tracks = []; }
         media.push({
           frame: frameIndex,
           type: mediaEl.tagName.toLowerCase(),
