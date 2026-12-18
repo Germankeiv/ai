@@ -17,7 +17,7 @@
   async function safeStorageSet(value) {
     try {
       if (!extensionContextAlive()) return false;
-      await safeStorageSet(value);
+      await chrome.storage.local.set(value);
       return true;
     } catch (_) { return false; }
   }
@@ -300,20 +300,69 @@
       details.textContent = "Detected " + snap.payload.controls.length + " visible controls and " + fields + " writing fields.";
       const result = await askModel(snap.payload);
       if (!enabled) return;
-      if (!result || !Number.isFinite(Number(result.confidence)) || Number(result.confidence) < 0.84 ||
-          !["click","type","speak","wait","done"].includes(result.action)) {
-        await pause("I inspected the page, but I am not confident enough to choose an answer safely. Please check the exercise.");
+      if (!result || !Number.isFinite(Number(result.confidence)) ||
+          !["click","type","speak","wait","retry","done"].includes(result.action)) {
+        setStatus("I cannot read the lesson feedback clearly yet. I will keep checking instead of guessing.");
+        return;
+      }
+      if (Number(result.confidence) < 0.84) {
+        setStatus("I am not confident about this screen yet. I will wait and inspect it again.");
+        return;
+      }
+
+      const feedbackStatus = ["correct","incorrect","unknown"].includes(result.feedbackStatus)
+        ? result.feedbackStatus : "unknown";
+      const scorePercent = Number.isFinite(Number(result.scorePercent))
+        ? Number(result.scorePercent) : null;
+
+      if (feedbackStatus === "incorrect" || result.action === "retry") {
+        const retryTarget = findTarget(result, snap) || snap.targets.find(el =>
+          visible(el) && !disabled(el) && /\\b(try again|retry|restart|start over|repeat)\\b/i.test(label(el))
+        );
+        if (!retryTarget) {
+          setStatus("Rosetta appears to have marked that answer incorrect, but I cannot see a safe Retry/Restart control. I will keep checking this screen.");
+          return;
+        }
+        clickTarget(retryTarget);
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        setStatus("Rosetta marked that attempt incorrect. I am selecting “" + (label(retryTarget) || "Retry") + "” and will try the exercise again.");
         return;
       }
       const observation = String(result.observation || "I can read the current exercise and its visible controls.").replace(/\s+/g, " ").trim().slice(0, 170);
       const intention = String(result.intention || "").replace(/\s+/g, " ").trim().slice(0, 170);
       details.textContent = "I see: " + observation + (intention ? " | Plan: " + intention : "");
       if (result.action === "wait") { setStatus("I see: " + observation + " — " + (intention || "I am waiting for the lesson to finish loading or become clearer.")); return; }
-      if (result.action === "done") { setStatus("I see: " + observation + " — " + (intention || "This activity appears complete. Checking the next step.")); await completeActivity(snapshotKey, snap); return; }
+      if (result.action === "done") {
+        if (scorePercent === null) {
+          setStatus("The activity looks finished, but I cannot verify a visible percentage score. I will not count it as complete until the score is readable.");
+          return;
+        }
+        if (scorePercent < 90) {
+          const restartTarget = findTarget(result, snap) || snap.targets.find(el =>
+            visible(el) && !disabled(el) && /\\b(restart lesson|restart|try again|start over|repeat lesson)\\b/i.test(label(el))
+          );
+          if (!restartTarget) {
+            setStatus("The visible score is " + scorePercent + "%. I need a lesson restart control to retry, but I cannot safely identify one yet. I will keep checking.");
+            return;
+          }
+          clickTarget(restartTarget);
+          lastActionKey = snapshotKey;
+          lastActionAt = Date.now();
+          setStatus("The visible score is " + scorePercent + "%. That is below 90%, so I am restarting this lesson for another attempt.");
+          return;
+        }
+        setStatus("The visible score is " + scorePercent + "%. That meets the 90% target. Confirming activity completion.");
+        await completeActivity(snapshotKey, snap);
+        return;
+      }
       if (result.action === "speak") { if (!result.value) { await pause("I identified a speaking exercise, but no Spanish phrase was provided."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
 
       const target = findTarget(result, snap);
-      if (!target) { await pause("Could not match the AI answer to a visible control."); return; }
+      if (!target) {
+        setStatus("I cannot match the next action to a visible control yet. I will inspect the page again.");
+        return;
+      }
       if (disabled(target)) { setStatus("That control is disabled. Waiting for the exercise."); return; }
       if (review && !confirm("GermanKeiv AI proposes: " + result.action + " on “" + label(target) + "”. Continue?")) {
         await pause("Paused for review.");
