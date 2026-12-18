@@ -21,10 +21,41 @@ function reportStatus(message, state = "loading") {
 
 reportStatus("GermanKeiv visual AI is ready. It will load when you start a lesson.", "ready");
 
+let lastProgressMessage = "", lastProgressAt = 0;
+function formatBytes(value) {
+  if (!Number.isFinite(value) || value <= 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let amount = value, unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
+  return amount.toFixed(unit >= 2 ? 1 : 0) + " " + units[unit];
+}
+function loadingProgress(stage, info) {
+  if (!info || !["progress_total", "progress", "download", "initiate", "done"].includes(info.status)) return;
+  let message = stage + "…";
+  if (info.status === "progress_total" && Number.isFinite(info.progress)) {
+    message = stage + ": " + Math.round(info.progress) + "%";
+    if (info.total) message += " (" + formatBytes(info.loaded) + " / " + formatBytes(info.total) + ")";
+  } else if (info.status === "progress" && Number.isFinite(info.progress)) {
+    message = stage + ": downloading " + String(info.file || "model file") + " (" + Math.round(info.progress) + "%)";
+  } else if (info.status === "download") {
+    message = stage + ": downloading " + String(info.file || "model file") + "…";
+  } else if (info.status === "initiate") {
+    message = stage + ": preparing " + String(info.file || "model files") + "…";
+  } else if (info.status === "done") {
+    message = stage + ": finished " + String(info.file || "a file") + "…";
+  }
+  const now = Date.now();
+  if (message !== lastProgressMessage && (now - lastProgressAt > 900 || info.status === "progress_total" && info.progress >= 100)) {
+    lastProgressMessage = message;
+    lastProgressAt = now;
+    reportStatus(message, "loading");
+  }
+}
+
 async function loadModels() {
   if (loading) return loading;
   loading = (async () => {
-    reportStatus("Loading Transformers.js 4.3 and the Qwen3.5 visual model. The first download may take a while…", "loading");
+    reportStatus("Starting Transformers.js 4.3. Downloading the model runtime…", "loading");
     const library = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0");
     const { AutoProcessor, Qwen3_5ForConditionalGeneration, RawImage, pipeline, env } = library;
     env.allowRemoteModels = true;
@@ -32,26 +63,33 @@ async function loadModels() {
 
     try {
       const modelId = "onnx-community/Qwen3.5-0.8B-ONNX";
-      processor = await AutoProcessor.from_pretrained(modelId);
+      reportStatus("Qwen3.5: downloading the image/text processor files…", "loading");
+      processor = await AutoProcessor.from_pretrained(modelId, {
+        progress_callback: info => loadingProgress("Qwen3.5 processor", info)
+      });
+      reportStatus("Qwen3.5: processor ready. Downloading and preparing the visual model weights…", "loading");
       visionModel = await Qwen3_5ForConditionalGeneration.from_pretrained(modelId, {
         dtype: { embed_tokens: "q4", vision_encoder: "fp16", decoder_model_merged: "q4" },
-        device: "webgpu"
+        device: "webgpu",
+        progress_callback: info => loadingProgress("Qwen3.5 model", info)
       });
       activeMode = "vision";
       reportStatus("Qwen3.5 visual model ready. It can inspect the visible lesson screenshot and text locally.", "ready");
     } catch (visionError) {
-      reportStatus("Visual model could not start (" + String(visionError.message || visionError).slice(0, 90) + "). Loading text-only backup…", "fallback");
+      reportStatus("Visual model could not start (" + String(visionError.message || visionError).slice(0, 120) + "). Loading text-only backup…", "fallback");
       processor = null;
       visionModel = null;
       try {
         textGenerator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", {
           device: "webgpu",
-          dtype: "q4f16"
+          dtype: "q4f16",
+          progress_callback: info => loadingProgress("Text backup", info)
         });
       } catch (_) {
         textGenerator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", {
           device: "wasm",
-          dtype: "q4"
+          dtype: "q4",
+          progress_callback: info => loadingProgress("Text backup", info)
         });
       }
       activeMode = "text";
