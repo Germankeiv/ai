@@ -1,7 +1,7 @@
 (() => {
   if (window.__gkRosettaInstalled) return;
   window.__gkRosettaInstalled = true;
-  const MODEL_URL = "https://germankeiv.github.io/ai/model.html";
+  const MODEL_URL = "https://germankeiv.github.io/ai/web/model.html";
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
   let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
