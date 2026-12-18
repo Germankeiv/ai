@@ -529,7 +529,8 @@
         ? result.feedbackStatus : "unknown";
       const reportedScore = result.scorePercent !== null && result.scorePercent !== undefined && result.scorePercent !== "" && Number.isFinite(Number(result.scorePercent))
         ? Number(result.scorePercent) : null;
-      const scorePercent = reportedScore !== null && snap.payload.visibleScores.includes(reportedScore)\n        ? reportedScore : null;
+      const scorePercent = reportedScore !== null && snap.payload.visibleScores.includes(reportedScore)
+        ? reportedScore : null;
 
       if (result.action === "retry" && scorePercent !== null && scorePercent < MINIMUM_SCORE) {
         const restartPattern = /\b(restart lesson|restart|try again|start over|repeat lesson)\b/i;
