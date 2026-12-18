@@ -268,7 +268,7 @@
     target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent("keyup", init));
   }
 
-![
+  function speak(value) {
     if (!speech || !value) return Promise.resolve(false);
     return new Promise(resolve => {
       try {
