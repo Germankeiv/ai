@@ -24,6 +24,6 @@ jobs:
           node --check extension/popup.js
           node --check extension/tests/interaction.test.cjs
       - name: Validate extension manifest
-        run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3 || m.version!=='1.6.5') process.exit(1)"
+        run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3 || m.version!=='1.6.6') process.exit(1)"
       - name: Run interaction tests
         run: node --test extension/tests/interaction.test.cjs
