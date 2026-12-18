@@ -1,5 +1,11 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.5.0
+
+Adds local visual understanding using Qwen3.5-0.8B-ONNX and Transformers.js 4.3.0. When started from the Edge/Chrome extension popup on the active Rosetta Stone tab, the extension captures the visible tab screenshot and passes it directly to the model running in the browser, alongside extracted page text, visible controls, and image accessibility descriptions. The screenshot is processed locally and is not sent to a model API. The model uses proper system/user chat messages and a multimodal processor. If the visual model cannot initialize, GermanKeiv AI falls back to the existing Qwen2.5 1.5B text model. The first visual-model download is separate from the previous model cache.
+
+Also prevents duplicate assistants from being created in embedded frames, extends the initial model-response timeout to allow for first-time downloads, and fixes the below-90% lesson-restart action so it can select a visible restart control.
+
 ## Version 1.4.4
 
 On the first popup open after upgrading, migrates existing installations to continuous practice mode once. Any activity limit the user selects afterward is preserved.
@@ -59,5 +65,6 @@ The popup displays a progress bar for completed course activities (one task per 
 
 - `manifest.json`: extension permissions and Rosetta-only content script scope.
 - `popup.*`: Start/Stop and practice preferences.
-- `content.js`: visible lesson inspection, conservative action validation, and Spanish speech.
-- `../web/model.html`: browser-side AI runtime and model loader.
+- `content.js`: visible lesson inspection, screenshot request, conservative action validation, and Spanish speech.
+- `background.js`: captures the active tab after the user starts the extension.
+- `../web/model.html`: browser-side multimodal AI runtime and model loader.
