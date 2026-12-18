@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.4.2
+
+Fixes the model runtime URL to the actual `web/model.html` location published by GitHub Pages. The Pages workflow now redeploys when files under `web/` change, so model-runtime updates are not left unpublished.
+
 ## Version 1.4.1
 
 Improves model/runtime status reporting and JSON response parsing, fixes retry/restart control matching, and adds continuous practice mode (the default) so the assistant keeps working until the user pauses or stops it. Wrong answers are retried only when Rosetta visibly marks them incorrect. A visible final activity score below 90% triggers a visible lesson restart; 90% or higher qualifies for completion. If the page or a control is unclear, the assistant keeps checking instead of guessing. Pause and Stop remain available to the user.
