@@ -26,7 +26,7 @@ async function loadModel() {
       status.textContent = "WebGPU unavailable. Trying CPU mode…";
       generator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", { device: "wasm", dtype: "q4" });
     }
-    status.textContent = "Model 1.3.0 ready: Qwen2.5 1.5B Instruct. Inference runs in this browser.";
+    status.textContent = "Qwen2.5 1.5B Instruct ready. Inference runs in this browser.";
     return generator;
   })();
   try { return await loading; }
