@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.3.2
+
+This release makes storage updates best-effort and catches failures caused by an extension context being invalidated during an Edge reload or update. If the extension is reloaded, refresh the Rosetta Stone tab so it receives the new content script.
+
 This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limited to Rosetta Stone pages and does not need Python, Ollama, or an API key.
 
 ## Install (unpacked)
