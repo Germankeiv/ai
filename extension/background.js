@@ -8,7 +8,7 @@ const QUOTA_RETRY_DELAY_MS = 1800;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const ROSETTA_URL = /^https:\/\/(?:[^/]+\\.)?rosettastone\\.com\\//i;
+const ROSETTA_URL = /^https:\/\/(?:[^/]+\.)?rosettastone\.com\\//i;
 
 async function activeRosettaTabMatches(windowId, tabId) {
   const tabs = await chrome.tabs.query({ active: true, windowId });
