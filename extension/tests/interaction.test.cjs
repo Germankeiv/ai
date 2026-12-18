@@ -63,3 +63,12 @@ test("caption extraction tolerates absent or malformed track lists", () => {
   assert.deepEqual(globalThis.GKInteraction.extractActiveCaptions(null), []);
   assert.deepEqual(globalThis.GKInteraction.extractActiveCaptions([]), []);
 });
+
+test("canvas drag may start and end on the same canvas, ordinary same-element drags are rejected", () => {
+  const canvas = { tagName: "CANVAS" };
+  const button = { tagName: "BUTTON" };
+  assert.equal(globalThis.GKInteraction.canDragBetweenElements(canvas, canvas), true);
+  assert.equal(globalThis.GKInteraction.canDragBetweenElements(button, button), false);
+  assert.equal(globalThis.GKInteraction.canDragBetweenElements(button, { tagName: "DIV" }), true);
+  assert.equal(globalThis.GKInteraction.canDragBetweenElements(null, button), false);
+});
