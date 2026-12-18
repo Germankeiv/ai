@@ -8,7 +8,7 @@ This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limi
 2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome.
 3. Turn on **Developer mode**.
 4. Choose **Load unpacked** and select the repository's `extension` folder.
-5. Open a Rosetta Stone lesson, then click the GermanKeiv AI extension icon and choose **Start automatic practice**. A small panel also appears on the lesson page.
+5. Open a Rosetta Stone lesson, choose how many course activities to complete (1–18), then click **Start automatic practice**. The counter is for course activities such as Core Lesson 1 and Grammar 1, not individual questions. After a clearly detected activity-completion screen, the extension attempts to choose the visible Next/Continue control. A small panel also appears on the lesson page.
 
 ## First model download
 
@@ -17,6 +17,7 @@ The first start loads Transformers.js and the Qwen2.5 0.5B Instruct ONNX model f
 ## Current limitations
 
 - The lesson scanner now checks semantic controls, text fields, open shadow roots, and same-origin embedded lesson frames. It uses the model-selected control index to reduce missed clicks and fills ordinary text inputs, textareas, and editable text regions. It still cannot guarantee support for every Rosetta exercise type (especially drag-and-drop, matching grids, audio waveform tasks, canvas interactions, or complex word tiles).
+- Multi-activity sessions count a course activity only when the model identifies a clear completion screen. If a safe Next/Continue control cannot be identified, the assistant pauses rather than guessing. This flow has passed syntax checks but still needs testing against the user's live Rosetta course.
 - The model may misunderstand a question. It pauses below its confidence threshold and never claims a lesson is complete unless it identifies a completion state.
 - Browser speech synthesis speaks Spanish through the computer's audio output. Rosetta Stone's microphone may not hear that output on every device; operating-system audio routing/headset setup may be needed. This extension does not bypass microphone permissions.
 - Model/runtime downloads come from third-party public hosting. Review their terms and model license before redistribution. The extension source itself does not bundle the model.
