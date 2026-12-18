@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.4.1
+
+Improves model/runtime status reporting and JSON response parsing, fixes retry/restart control matching, and adds continuous practice mode (the default) so the assistant keeps working until the user pauses or stops it. Wrong answers are retried only when Rosetta visibly marks them incorrect. A visible final activity score below 90% triggers a visible lesson restart; 90% or higher qualifies for completion. If the page or a control is unclear, the assistant keeps checking instead of guessing. Pause and Stop remain available to the user.
+
 ## Version 1.4.0
 
 Adds feedback-aware retries: explicit incorrect-answer feedback triggers a visible Retry/Try Again control, and a visible final activity score below 90% triggers a lesson restart when a safe restart control is available. Activities are counted complete only when an explicit visible score of at least 90% is detected. When feedback or controls are unclear, the assistant keeps checking rather than guessing. The user-controlled Stop/Pause controls remain available.
@@ -16,7 +20,7 @@ This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limi
 2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome.
 3. Turn on **Developer mode**.
 4. Choose **Load unpacked** and select the repository's `extension` folder.
-5. Open a Rosetta Stone lesson, choose how many course activities to complete (1–18), then click **Start automatic practice**. The counter is for course activities such as Core Lesson 1 and Grammar 1, not individual questions. After a clearly detected activity-completion screen, the extension attempts to choose the visible Next/Continue control. A small panel also appears on the lesson page.
+5. Open a Rosetta Stone lesson, choose **Keep going until I stop it** (the default) or set a 1–18 activity limit, then click **Start automatic practice**. The counter is for course activities such as Core Lesson 1 and Grammar 1, not individual questions. After a clearly detected activity-completion screen, the extension attempts to choose the visible Next/Continue control. In continuous mode it keeps going until you pause or stop it. A small panel also appears on the lesson page.
 
 ## First model download
 
