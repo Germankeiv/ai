@@ -2,11 +2,11 @@ const $=s=>document.querySelector(s);
 $("#version").textContent=chrome.runtime.getManifest().version;
 async function activeTab(){const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});return tab}
 function paintProgress(s){
-  const limit=Math.min(18,Math.max(1,Number(s.gkSessionLimit)||1));
-  const completed=Math.min(limit,Math.max(0,Number(s.gkSessionCompleted)||0));
-  $("#taskProgress").max=limit;
-  $("#taskProgress").value=completed;
-  $("#progressText").textContent=completed+" / "+limit;
+  const limit=Math.min(18,Math.max(0,Number(s.gkSessionLimit)||0));
+  const completed=Math.max(0,Number(s.gkSessionCompleted)||0);
+  $("#taskProgress").max=limit||18;
+  $("#taskProgress").value=Math.min(limit||18,completed);
+  $("#progressText").textContent=limit===0?completed+" completed":Math.min(completed,limit)+" / "+limit;
   $("#doingText").textContent=s.gkTaskStatus||"Waiting for you to start.";
 }
 async function refresh(){
@@ -15,7 +15,7 @@ async function refresh(){
   $("#status").textContent=ok?"Rosetta Stone tab detected.":"Open a Rosetta Stone lesson in this tab.";
   $("#start").disabled=!ok;$("#pause").disabled=!ok;
   const s=await chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkModelState","gkSessionLimit","gkSessionCompleted","gkTaskStatus"]);
-  $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(1,Number(s.gkSessionLimit)||1)));
+  $("#speech").checked=s.gkSpeech!==false;$("#review").checked=s.gkReview===true;$("#lessonCount").value=String(Math.min(18,Math.max(0,Number(s.gkSessionLimit)||0)));
   $("#model").textContent=s.gkModelState||"AI model: Qwen2.5 1.5B Instruct. First start downloads a larger model.";
   $("#start").textContent=s.gkEnabled?"Assistant is running":"Start automatic practice";
   paintProgress(s);
