@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.5.1
+
+Adds visible download/loading progress for the Qwen3.5 processor and visual model, including percentage and downloaded-byte totals when the hosting library provides them. The status now identifies which loading stage is active instead of leaving the lesson panel on a generic loading message.
+
 ## Version 1.5.0
 
 Adds local visual understanding using Qwen3.5-0.8B-ONNX and Transformers.js 4.3.0. When started from the Edge/Chrome extension popup on the active Rosetta Stone tab, the extension captures the visible tab screenshot and passes it directly to the model running in the browser, alongside extracted page text, visible controls, and image accessibility descriptions. The screenshot is processed locally and is not sent to a model API. The model uses proper system/user chat messages and a multimodal processor. If the visual model cannot initialize, GermanKeiv AI falls back to the existing Qwen2.5 1.5B text model. The first visual-model download is separate from the previous model cache.
