@@ -12,32 +12,55 @@
 <script type="module">
 const status = document.querySelector("#status");
 let generator = null, loading = null;
+function reportStatus(message, state = "loading") {
+  status.textContent = message;
+  try { parent.postMessage({ type: "GK_MODEL_STATUS", message, state }, "*"); } catch (_) {}
+}
+reportStatus("AI runtime is ready. The model will load when you start a lesson.", "ready");
 async function loadModel() {
   if (generator) return generator;
   if (loading) return loading;
   loading = (async () => {
-    status.textContent = "Downloading the AI runtime and Qwen2.5 1.5B model. This may take several minutes…";
+    reportStatus("Downloading the AI runtime and Qwen2.5 1.5B model. This may take several minutes…", "loading");
     const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
     env.allowRemoteModels = true;
     env.useBrowserCache = true;
     try {
       generator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", { device: "webgpu", dtype: "q4f16" });
     } catch (_) {
-      status.textContent = "WebGPU unavailable. Trying CPU mode…";
+      reportStatus("WebGPU unavailable. Trying CPU mode…", "fallback");
       generator = await pipeline("text-generation", "onnx-community/Qwen2.5-1.5B-Instruct", { device: "wasm", dtype: "q4" });
     }
-    status.textContent = "Qwen2.5 1.5B Instruct ready. Inference runs in this browser.";
+    reportStatus("Qwen2.5 1.5B Instruct ready. Inference runs in this browser.", "ready");
     return generator;
   })();
   try { return await loading; }
-  catch (error) { loading = null; status.textContent = "Model error: " + error.message; throw error; }
+  catch (error) { loading = null; reportStatus("Model error: " + error.message, "error"); throw error; }
 }
 function parseResult(output) {
   const generated = output && output[0] && output[0].generated_text;
   const raw = Array.isArray(generated) ? String(generated.at(-1)?.content || "") : String(generated || "");
-  const matches = raw.match(/\{[^{}]*\}/g) || [];
-  if (!matches.length) throw Error("The model did not return a JSON answer.");
-  return JSON.parse(matches[matches.length - 1]);
+  let start = -1, depth = 0, quoted = false, escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    else if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        try { return JSON.parse(raw.slice(start, i + 1)); } catch (_) { start = -1; }
+      }
+    }
+  }
+  throw Error("The model did not return a complete JSON answer.");
 }
 window.addEventListener("message", async event => {
   if (event.source !== parent) return;
@@ -65,19 +88,19 @@ window.addEventListener("message", async event => {
       "If the page explicitly says an answer is incorrect/wrong or shows an incorrect marker, choose action retry, set feedbackStatus to incorrect, and select a visible Try Again/Retry control. Never count this attempt as complete.",
       "If the page explicitly confirms the answer is correct, set feedbackStatus to correct and continue with the next visible exercise action.",
       "scorePercent must be the visible final activity score as a number from 0 to 100, or null if no explicit percentage score is shown. Never estimate a score.",
-      "If an activity completion screen shows a score below 90, choose retry and select a visible Restart Lesson/Restart/Try Again control. If the score is 90 or higher, choose done. If no score or safe restart control is visible, choose wait; do not guess.",
+      "If an activity completion screen explicitly shows a numeric score below 90%, choose retry and select a visible Restart Lesson/Restart/Try Again control. If the visible score is 90% or higher, choose done. If no explicit percentage or safe restart control is visible, choose wait; do not guess.",
       "targetIndex is the zero-based index of the selected item in snapshot.controls. Use -1 if no control is needed.",
       "For multiple-choice, picture-choice, or selectable answer exercises, choose click and the exact answer control index.",
       "For written-response exercises with a visible text field, choose type, the text field index, and put the Spanish answer in value. For a dropdown, choose type and provide the exact visible option label in value.",
       "Never click a text field. Never type unless a visible text field is listed.",
       "For speaking exercises, choose speak and put only the requested Spanish phrase in value.",
-      "Use wait if the question, correctness feedback, score, or retry control is unclear. Use done only on a clearly completed course activity with an explicit visible score of at least 90%. Never use done for a single question, a correct answer, or an ordinary exercise transition.",
+      "Use retry only when the page explicitly marks the submitted answer incorrect. Use wait if the question, correctness feedback, score, or retry control is unclear. Use done only on a clearly completed course activity with an explicit visible score of at least 90%. Never use done for a single question, a correct answer, or an ordinary exercise transition.",
       "Do not click next or continue as an answer action. A wrong answer must be retried using a visible retry control; an activity below 90% must be restarted using a visible lesson restart control. Do not claim the learner got an answer right unless Rosetta visibly confirms it.",
       "Also provide observation: one short plain-language sentence describing what you can actually see in the page (the question type, visible prompt, and relevant answer choices or writing field). Provide intention: one short plain-language sentence explaining the immediate next action you plan to take and why, based only on visible evidence. Do not reveal hidden chain-of-thought; give only a brief user-facing summary. Do not say generic phrases like running the exercise. Be specific, and do not invent image contents or unseen page details.",
       "Confidence is a number from 0 to 1. Use below 0.84 when uncertain. Keep value concise. Never claim success without clear evidence.",
       JSON.stringify(data.snapshot)
     ].join("\n");
-    const output = await model(prompt, { max_new_tokens: 260, temperature: 0.1, do_sample: false, return_full_text: false });
+    const output = await model(prompt, { max_new_tokens: 420, temperature: 0.1, do_sample: false, return_full_text: false });
     const result = parseResult(output);
     if (!Number.isInteger(Number(result.targetIndex))) result.targetIndex = -1;
     parent.postMessage({ id: data.id, result }, event.origin);
