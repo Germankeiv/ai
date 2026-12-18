@@ -7,6 +7,27 @@
   let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
   let sessionLimit = 1, sessionCompleted = 0, sessionActive = false, lastCompletedSnapshot = "";
 
+  // A reload/update can invalidate an already-open page's extension context.
+  // Treat storage calls as best-effort so stale content scripts never leak
+  // rejected promises into the page console.
+  function extensionContextAlive() {
+    try { return !!(chrome && chrome.runtime && chrome.runtime.id); }
+    catch (_) { return false; }
+  }
+  async function safeStorageSet(value) {
+    try {
+      if (!extensionContextAlive()) return false;
+      await safeStorageSet(value);
+      return true;
+    } catch (_) { return false; }
+  }
+  async function safeStorageGet(keys) {
+    try {
+      if (!extensionContextAlive()) return {};
+      return await chrome.storage.local.get(keys);
+    } catch (_) { return {}; }
+  }
+
   const style = document.createElement("style");
   style.textContent = "#gk-panel{position:fixed;z-index:2147483647;right:16px;bottom:16px;width:300px;background:#0d1728;color:#edf3ff;border:1px solid #a77e3e;border-radius:13px;padding:12px;font:13px/1.4 Segoe UI,Arial;box-shadow:0 8px 35px #0008}#gk-panel button{background:#243957;color:white;border:1px solid #49658a;border-radius:7px;padding:7px 10px;margin:5px 4px 0 0;cursor:pointer}#gk-panel .gk-gold{background:#d7aa59;color:#17120a;border:0;font-weight:700}#gk-panel small{display:block;color:#aabbd4;margin-top:5px}#gk-panel strong{color:#e9c16d}";
   document.documentElement.append(style);
@@ -18,7 +39,10 @@
   const status = panel.querySelector("#gk-status");
   const toggle = panel.querySelector("#gk-toggle");
   const details = panel.querySelector("#gk-details");
-  const setStatus = message => { status.textContent = message; chrome.storage.local.set({ gkTaskStatus: String(message).slice(0, 420) }).catch(() => {}); };
+  const setStatus = message => {
+    status.textContent = message;
+    void safeStorageSet({ gkTaskStatus: String(message).slice(0, 420) });
+  };
 
   function ensureFrame() {
     if (frame) return;
@@ -228,14 +252,14 @@
     }
     sessionCompleted += 1;
     lastCompletedSnapshot = snapshotKey;
-    await chrome.storage.local.set({
+    await safeStorageSet({
       gkSessionCompleted: sessionCompleted,
       gkLastCompletedSnapshot: lastCompletedSnapshot
     });
     details.textContent = "Completed " + sessionCompleted + " of " + sessionLimit + " course activities.";
     if (sessionCompleted >= sessionLimit) {
       sessionActive = false;
-      await chrome.storage.local.set({ gkSessionActive: false });
+      await safeStorageSet({ gkSessionActive: false });
       await pause("Finished the selected " + sessionLimit + " course activities.");
       return;
     }
@@ -256,7 +280,7 @@
 
   async function pause(message) {
     enabled = false;
-    await chrome.storage.local.set({ gkEnabled: false });
+    await safeStorageSet({ gkEnabled: false });
     toggle.textContent = "Start";
     setStatus(message);
   }
@@ -318,7 +342,7 @@
   toggle.addEventListener("click", async () => {
     enabled = !enabled;
     if (enabled) { lastActionKey = ""; lastActionAt = 0; }
-    await chrome.storage.local.set({ gkEnabled: enabled });
+    await safeStorageSet({ gkEnabled: enabled });
     toggle.textContent = enabled ? "Pause" : "Start";
     setStatus(enabled ? "Starting AI model…" : "Assistant paused");
     if (enabled) { ensureFrame(); step(); }
@@ -326,13 +350,13 @@
 
   panel.querySelector("#gk-stop").addEventListener("click", async () => {
     enabled = false;
-    await chrome.storage.local.set({ gkEnabled: false });
+    await safeStorageSet({ gkEnabled: false });
     try { speechSynthesis.cancel(); } catch (_) {}
     toggle.textContent = "Start";
     setStatus("Assistant stopped.");
   });
 
-  chrome.storage.onChanged.addListener(changes => {
+  try { chrome.storage.onChanged.addListener(changes => {
     if (changes.gkSessionLimit) sessionLimit = Math.min(18, Math.max(1, Number(changes.gkSessionLimit.newValue) || 1));
     if (changes.gkSessionCompleted) sessionCompleted = Math.max(0, Number(changes.gkSessionCompleted.newValue) || 0);
     if (changes.gkSessionActive) sessionActive = !!changes.gkSessionActive.newValue;
@@ -346,9 +370,9 @@
     }
     if (changes.gkSpeech) speech = changes.gkSpeech.newValue !== false;
     if (changes.gkReview) review = !!changes.gkReview.newValue;
-  });
+  }); } catch (_) {}
 
-  chrome.storage.local.get(["gkEnabled","gkSpeech","gkReview","gkSessionLimit","gkSessionCompleted","gkSessionActive","gkLastCompletedSnapshot"]).then(settings => {
+  safeStorageGet(["gkEnabled","gkSpeech","gkReview","gkSessionLimit","gkSessionCompleted","gkSessionActive","gkLastCompletedSnapshot"]).then(settings => {
     enabled = !!settings.gkEnabled;
     speech = settings.gkSpeech !== false;
     review = !!settings.gkReview;
