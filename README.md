@@ -13,7 +13,7 @@ A no-Python, no-Ollama Rosetta Stone extension is available in `extension/`.
 
 The extension popup lets you choose 1–18 course activities (for example, Core Lesson 1 followed by Grammar 1); it counts activity completion screens and attempts to advance with a visible Next/Continue control. The first run downloads the Transformers.js runtime and a Qwen2.5 0.5B ONNX model from public hosting. The model is cached by the browser; this first download is several hundred MB and requires internet access. The extension is restricted to Rosetta Stone pages and attempts browser-local inference using WebGPU, with a CPU fallback. It does not require Python, Ollama, or an API key.
 
-This is an initial integration, not full Rosetta exercise coverage. It handles visible answer controls and ordinary text inputs; complex word tiles, drag-and-drop, matching, and audio/canvas exercises still need dedicated support. Speech synthesis may not be routed into Rosetta's microphone on every computer. Review `extension/README.md` for details. The extension has not yet been verified against a live Rosetta Stone lesson on every browser/device.
+This is an initial integration, not full Rosetta exercise coverage. It handles visible answer controls, ordinary text inputs, and native dropdowns; complex word tiles, drag-and-drop, matching, and audio/canvas exercises still need dedicated support. Speech synthesis is set to browser playback volume 1.0, but it may not be routed into Rosetta's microphone on every computer. The popup includes a completed-activity progress bar and live status line. Review `extension/README.md` for details. The extension has not yet been verified against a live Rosetta Stone lesson on every browser/device.
 
 ## Implemented
 
