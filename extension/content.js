@@ -74,7 +74,7 @@
   }
 
   function textField(el) {
-    if (el.isContentEditable || el.getAttribute("role") === "textbox" || el.tagName === "TEXTAREA") return true;
+    if (el.isContentEditable || el.getAttribute("role") === "textbox" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
     return el.tagName === "INPUT" && ["text","search","email","url","tel","number"].includes((el.type || "text").toLowerCase());
   }
 
@@ -87,6 +87,7 @@
       if (item) values.push(item.innerText);
     }
     if (el.tagName === "INPUT" && el.type !== "password") values.push(el.value);
+    if (el.tagName === "SELECT") values.push(Array.from(el.options).map(option => option.textContent.trim()).filter(Boolean).join(" | "));
     return values.filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 220);
   }
 
@@ -191,6 +192,18 @@
     const answer = String(value || "");
     if (!answer.trim()) throw Error("The AI returned an empty writing answer.");
     el.focus();
+    if (el.tagName === "SELECT") {
+      const wanted = answer.trim().toLowerCase();
+      const option = Array.from(el.options).find(item =>
+        item.textContent.trim().toLowerCase() === wanted ||
+        String(item.value).trim().toLowerCase() === wanted
+      );
+      if (!option) throw Error("The requested dropdown option was not found.");
+      setNativeValue(el, option.value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
     if (el.isContentEditable || el.getAttribute("role") === "textbox") {
       const doc = el.ownerDocument, selection = doc.getSelection(), range = doc.createRange();
       range.selectNodeContents(el);
