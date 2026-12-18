@@ -4,6 +4,7 @@ importScripts("interaction.js");
 // Screenshots are passed to the in-browser model and are not uploaded by this worker.
 // Serialize capture requests and stay comfortably below Chromium's capture quota.
 let captureInFlight = null;
+let captureTabId = null;
 let lastCaptureStartedAt = 0;
 const MIN_CAPTURE_INTERVAL_MS = 1400;
 const QUOTA_RETRY_DELAY_MS = 1800;
@@ -55,10 +56,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
+  const requestedTabId = sender.tab.id;
+  if (captureInFlight && captureTabId !== requestedTabId) {
+    sendResponse({ error: "Another Rosetta tab is currently using the screenshot capture slot. Try again shortly." });
+    return;
+  }
   if (!captureInFlight) {
     const windowId = sender.tab.windowId;
-    const tabId = sender.tab.id;
-    captureInFlight = captureForWindow(windowId, tabId).finally(() => { captureInFlight = null; });
+    captureTabId = requestedTabId;
+    captureInFlight = captureForWindow(windowId, requestedTabId).finally(() => {
+      captureInFlight = null;
+      captureTabId = null;
+    });
   }
   captureInFlight.then(sendResponse, error => sendResponse({ error: String(error?.message || error) }));
   return true;
