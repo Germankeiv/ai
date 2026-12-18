@@ -18,7 +18,7 @@
   const status = panel.querySelector("#gk-status");
   const toggle = panel.querySelector("#gk-toggle");
   const details = panel.querySelector("#gk-details");
-  const setStatus = message => { status.textContent = message; };
+  const setStatus = message => { status.textContent = message; chrome.storage.local.set({ gkTaskStatus: String(message).slice(0, 240) }).catch(() => {}); };
 
   function ensureFrame() {
     if (frame) return;
@@ -44,7 +44,7 @@
     return result;
   }
 
-  const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='textbox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),label";
+  const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='textbox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),label,select";
 
   function elementsIn(doc) {
     const found = [], seen = new Set();
@@ -75,11 +75,11 @@
 
   function textField(el) {
     if (el.isContentEditable || el.getAttribute("role") === "textbox" || el.tagName === "TEXTAREA") return true;
-    return el.tagName === "INPUT" && ["text","search","email","url","tel"].includes((el.type || "text").toLowerCase());
+    return el.tagName === "INPUT" && ["text","search","email","url","tel","number"].includes((el.type || "text").toLowerCase());
   }
 
   function label(el) {
-    const values = [el.innerText, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("placeholder")];
+    const values = [el.innerText, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("placeholder"), el.getAttribute("alt"), el.getAttribute("data-testid")];
     if (el.labels) for (const item of el.labels) values.push(item.innerText);
     const labelled = el.getAttribute("aria-labelledby");
     if (labelled) for (const id of labelled.split(/\s+/)) {
@@ -148,6 +148,7 @@
         const utterance = new SpeechSynthesisUtterance(value);
         utterance.lang = "es-ES";
         utterance.rate = 0.88;
+        utterance.volume = 1.0;
         let settled = false;
         const finish = value => { if (settled) return; settled = true; clearTimeout(watchdog); resolve(value); };
         const watchdog = setTimeout(() => finish(false), 25000);
