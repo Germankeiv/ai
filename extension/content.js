@@ -258,8 +258,7 @@
   }
 
   function pressKey(el, key) {
-    const allowed = new Set(["Enter", " ", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Delete", "Escape"]);
-    if (!allowed.has(key)) throw Error("That keyboard action is not allowed.");
+    if (!globalThis.GKInteraction.isAllowedKey(key)) throw Error("That keyboard action is not allowed.");
     const target = el && el.isConnected ? el : el?.ownerDocument?.activeElement;
     if (!target) throw Error("There is no active lesson control for that key.");
     try { target.focus({ preventScroll: true }); } catch (_) {}
@@ -321,11 +320,9 @@
     if (!answer.trim()) throw Error("The AI returned an empty writing answer.");
     el.focus();
     if (el.tagName === "SELECT") {
-      const wanted = answer.trim().toLowerCase();
-      const option = Array.from(el.options).find(item =>
-        item.textContent.trim().toLowerCase() === wanted ||
-        String(item.value).trim().toLowerCase() === wanted
-      );
+      const options = Array.from(el.options).map(item => ({ label: item.textContent.trim(), value: String(item.value), disabled: item.disabled }));
+      const match = globalThis.GKInteraction.resolveOption(options, answer);
+      const option = match ? Array.from(el.options).find(item => String(item.value) === match.value) : null;
       if (!option) throw Error("The requested dropdown option was not found.");
       setNativeValue(el, option.value);
       el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -489,8 +486,12 @@
         const destination = findTarget(result, snap);
         const sourceIndex = Number(result.sourceIndex);
         const source = Number.isInteger(sourceIndex) && sourceIndex >= 0 ? snap.targets[sourceIndex] : null;
-        if (!source || !destination || disabled(source) || disabled(destination)) {
+        if (!globalThis.GKInteraction.validDragIndexes(sourceIndex, Number(result.targetIndex), snap.targets.length) || !source || !destination || disabled(source) || disabled(destination)) {
           setStatus("I identified a drag-and-drop exercise, but the source and destination are not both clear. I will keep checking rather than move the wrong item.");
+          return;
+        }
+        if (review && !confirm("GermanKeiv AI proposes to move “" + label(source) + "” to “" + label(destination) + "”. Continue?")) {
+          await pause("Paused for review.");
           return;
         }
         dragTarget(source, destination);
