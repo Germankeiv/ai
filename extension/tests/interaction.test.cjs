@@ -72,3 +72,12 @@ test("canvas drag may start and end on the same canvas, ordinary same-element dr
   assert.equal(globalThis.GKInteraction.canDragBetweenElements(button, { tagName: "DIV" }), true);
   assert.equal(globalThis.GKInteraction.canDragBetweenElements(null, button), false);
 });
+
+test("Rosetta screenshot permission is limited to HTTPS Rosetta Stone lesson hosts", () => {
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("https://rosettastone.com/learn"), true);
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("https://www.rosettastone.com/learn"), true);
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("https://app.rosettastone.com/lesson"), true);
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("http://rosettastone.com/lesson"), false);
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("https://rosettastone.com.evil.example/"), false);
+  assert.equal(globalThis.GKInteraction.isRosettaUrl("https://example.com/rosettastone.com"), false);
+});
