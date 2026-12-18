@@ -46,6 +46,14 @@ test("coordinate drags require two distinct valid points", () => {
   assert.equal(globalThis.GKInteraction.validScreenDrag(20, 30, 448, 300), false);
 });
 
+test("visible score extraction accepts explicit 0–100 percentages only", () => {
+  assert.deepEqual(globalThis.GKInteraction.extractVisibleScores("Your score: 95%"), [95]);
+  assert.deepEqual(globalThis.GKInteraction.extractVisibleScores("0% then 90 % and 100%"), [0, 90, 100]);
+  assert.deepEqual(globalThis.GKInteraction.extractVisibleScores("Progress 75%, score 75%, score 101%, 999%, 1200%"), [75]);
+  assert.deepEqual(globalThis.GKInteraction.extractVisibleScores("No score available"), []);
+  assert.deepEqual(globalThis.GKInteraction.extractVisibleScores(null), []);
+});
+
 test("active native caption cues are extracted and disabled tracks are ignored", () => {
   const tracks = [
     { kind: "captions", language: "es", mode: "showing", activeCues: [{ text: "Buenos días" }, { text: "¿Cómo estás?" }] },
