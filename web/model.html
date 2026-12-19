@@ -53,22 +53,31 @@ function loadingProgress(stage, info) {
   }
 }
 
-async function loadTextBackup(pipeline) {
+async function loadTextBackup(pipeline, forceWasm = false) {
   if (textGenerator) return textGenerator;
   const modelId = "onnx-community/Qwen2.5-1.5B-Instruct";
-  try {
-    textGenerator = await pipeline("text-generation", modelId, {
-      device: "webgpu",
-      dtype: "q4f16",
-      progress_callback: info => loadingProgress("Text backup", info)
-    });
-  } catch (webgpuError) {
-    reportStatus("Text backup is using CPU/WASM after WebGPU failed: " + String(webgpuError?.message || webgpuError).slice(0, 100), "fallback");
+  if (forceWasm) {
+    reportStatus("WebGPU inference failed. Starting the text-only backup on CPU/WASM…", "fallback");
     textGenerator = await pipeline("text-generation", modelId, {
       device: "wasm",
       dtype: "q4",
       progress_callback: info => loadingProgress("Text backup", info)
     });
+  } else {
+    try {
+      textGenerator = await pipeline("text-generation", modelId, {
+        device: "webgpu",
+        dtype: "q4f16",
+        progress_callback: info => loadingProgress("Text backup", info)
+      });
+    } catch (webgpuError) {
+      reportStatus("Text backup is using CPU/WASM after WebGPU failed: " + String(webgpuError?.message || webgpuError).slice(0, 100), "fallback");
+      textGenerator = await pipeline("text-generation", modelId, {
+        device: "wasm",
+        dtype: "q4",
+        progress_callback: info => loadingProgress("Text backup", info)
+      });
+    }
   }
   activeMode = "text";
   visionModel = null;
@@ -211,6 +220,13 @@ const SYSTEM_PROMPT = [
   "Output valid JSON only. Do not include markdown fences, commentary, or additional text."
 ].join("\n");
 
+let analysisQueue = Promise.resolve();
+function enqueueAnalysis(snapshot, library) {
+  const task = analysisQueue.then(() => analyze(snapshot, library));
+  analysisQueue = task.catch(() => {});
+  return task;
+}
+
 async function analyze(snapshot, library) {
   const userPrompt = "CURRENT ROSETTA STONE LESSON SNAPSHOT (JSON):\\n" + JSON.stringify({
     title: snapshot.title,
@@ -253,8 +269,12 @@ async function analyze(snapshot, library) {
     return parseResult(String(decoded[0] || ""));
     } catch (visionAnalysisError) {
       const reason = String(visionAnalysisError?.message || visionAnalysisError || "Unknown visual inference error").slice(0, 150);
-      reportStatus("Visual analysis failed (" + reason + "). Switching to text-only backup…", "fallback");
-      await loadTextBackup(library.pipeline);
+      reportStatus("WebGPU visual inference failed (" + reason + "). Switching to the CPU/WASM text-only backup…", "fallback");
+      // Do not reuse a possibly invalid WebGPU session after an OrtRun/device failure.
+      visionModel = null;
+      processor = null;
+      activeMode = "text";
+      await loadTextBackup(library.pipeline, true);
     }
   }
 
@@ -300,8 +320,10 @@ window.addEventListener("message", async event => {
   }
   if (data.type !== "GK_ROSETTA_ANALYZE" || !data.snapshot) return;
   try {
+    // Serialize visual inference requests so multiple lesson events cannot
+    // concurrently call OrtRun on the same WebGPU session.
     const library = await loadModels();
-    const result = await analyze(data.snapshot, library);
+    const result = await enqueueAnalysis(data.snapshot, library);
     if (!Number.isInteger(Number(result.targetIndex))) result.targetIndex = -1;
     if (!Number.isInteger(Number(result.sourceIndex))) result.sourceIndex = -1;
     if (!Number.isFinite(Number(result.confidence))) result.confidence = 0;
