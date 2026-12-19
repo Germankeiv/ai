@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GermanKeiv AI — Rosetta Assistant",
-  "version": "1.7.2",
-  "description": "On-device AI assistance for Rosetta Stone lessons in Edge and Chrome.",
+  "version": "1.8.0",
+  "description": "Speaking-only Spanish lesson assistant for Rosetta Stone in Edge and Chrome.",
   "permissions": [
     "storage",
     "activeTab"
