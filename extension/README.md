@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.8
+
+Adds a main-world microphone mixer for Rosetta pages. When Rosetta requests microphone access through the standard browser getUserMedia API, the extension preserves the real microphone input and mixes the locally generated Spanish speech into the audio stream Rosetta receives. It does not grant microphone permission or bypass the browser permission prompt. If the page uses an unsupported capture path, has no active microphone stream, or audio mixing cannot start, the assistant falls back to computer-speaker playback. Visible Rosetta feedback is still required to confirm acceptance; this path has not yet been validated against the user's live course.
+
 ## Version 1.6.7
 
 Improves Spanish speaking activities with a browser-local Spanish text-to-speech model (Xenova MMS-TTS Spanish), automatically activates a clearly identified microphone/start-recording control, and waits for Rosetta's visible feedback before claiming anything was accepted. Browser-native Spanish speech remains a fallback if local voice generation or playback fails. The voice model is downloaded on first use and cached by the browser. Its published model license is CC-BY-NC-4.0; this is intended for personal, non-commercial use.
