@@ -28,3 +28,7 @@ The extension is Manifest V3, uses no Python/Ollama/API key, and is limited to R
 - Synthetic-only audio routing depends on Rosetta using the standard browser `getUserMedia` audio path and on microphone permission being granted. The real microphone is not forwarded. A separate virtual audio driver is needed if you want a named 'GermanKeiv Coms' device in the Windows/Rosetta microphone dropdown.
 - Audio delivered to the microphone is not proof of recognition. The assistant waits for Rosetta's visible feedback.
 - The local TTS model has its own license and hosting terms; review these before redistribution.
+
+
+### Screenshot permission
+Version 1.8.2 requests the broad `<all_urls>` permission because Chromium's `captureVisibleTab` permission check was rejecting the temporary `activeTab` grant in some Rosetta lesson flows. The extension only sends screenshot requests for the active Rosetta Stone tab, and the background worker verifies the active tab URL before capture.
