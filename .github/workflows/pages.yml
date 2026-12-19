@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "extension/**"
       - ".nojekyll"
       - ".github/workflows/pages.yml"
       - "web/**"
@@ -32,10 +33,17 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Build website and extension download
+        run: |
+          mkdir -p dist
+          cp index.html favicon.svg .nojekyll dist/
+          cp -R web dist/web
+          zip -r dist/germankeiv-ai-extension.zip extension
+          unzip -l dist/germankeiv-ai-extension.zip | grep -q 'extension/manifest.json'
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
