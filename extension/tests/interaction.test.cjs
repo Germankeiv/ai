@@ -114,3 +114,9 @@ test("lesson DOM evidence includes exact lesson phrase metadata when exposed", (
     "Listen and repeat", evidence.map(item => ({ type: "visible-caption", description: item.text }))
   ), true);
 });
+
+test("speaking exercise preferences accept only supported types and recover from empty settings", () => {
+  assert.deepEqual(globalThis.GKInteraction.normalizeSpeakingTypes(["read_speak", "unknown", "picture_speak"]), ["read_speak", "picture_speak"]);
+  assert.deepEqual(globalThis.GKInteraction.normalizeSpeakingTypes(["not_a_type"]), ["listen_repeat", "read_speak", "picture_speak", "question_answer"]);
+  assert.deepEqual(globalThis.GKInteraction.normalizeSpeakingTypes(null), ["listen_repeat", "read_speak", "picture_speak", "question_answer"]);
+});
