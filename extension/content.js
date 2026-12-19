@@ -704,8 +704,8 @@
       if (result.action === "speak") {
         const phrase = String(result.value || "").trim();
         if (!phrase) { setStatus("I identified a speaking exercise, but the requested Spanish phrase is unclear. I will keep checking."); return; }
-        const micPattern = /\\b(start recording|record answer|record response|microphone|mic|speak now|start speaking|tap to speak|record)\\b/i;
-        const micStopPattern = /\\b(stop|mute|turn off|disable|cancel)\\b/i;
+        const micPattern = /\b(start recording|record answer|record response|microphone|mic|speak|start speaking|tap to speak|record)\\b/i;
+        const micStopPattern = /\b(stop|mute|turn off|disable|cancel)\\b/i;
         const hintedMic = result.targetIndex !== null && result.targetIndex !== undefined && Number.isInteger(Number(result.targetIndex)) && Number(result.targetIndex) >= 0
           ? snap.targets[Number(result.targetIndex)] : null;
         const micTarget = hintedMic && visible(hintedMic) && micPattern.test(label(hintedMic)) && !micStopPattern.test(label(hintedMic))
@@ -713,7 +713,8 @@
           : snap.targets.find(el => visible(el) && !disabled(el) && micPattern.test(label(el)) && !micStopPattern.test(label(el)));
         lastActionKey = snapshotKey;
         lastActionAt = Date.now();
-        if (micTarget && !/\\b(recording|listening|stop recording)\\b/i.test(label(micTarget)) && micTarget.getAttribute("aria-pressed") !== "true") {
+        watchMicBridge();
+        if (micTarget && !/\b(recording|listening|stop recording)\\b/i.test(label(micTarget)) && micTarget.getAttribute("aria-pressed") !== "true") {
           try { clickTarget(micTarget); await new Promise(resolve => setTimeout(resolve, 650)); }
           catch (error) { setStatus("I found the speaking control but could not activate it: " + String(error.message || error).slice(0, 120)); return; }
         }
