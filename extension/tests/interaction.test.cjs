@@ -89,3 +89,17 @@ test("Rosetta screenshot permission is limited to HTTPS Rosetta Stone lesson hos
   assert.equal(globalThis.GKInteraction.isRosettaUrl("https://rosettastone.com.evil.example/"), false);
   assert.equal(globalThis.GKInteraction.isRosettaUrl("https://example.com/rosettastone.com"), false);
 });
+
+test("listen-and-repeat prompts require transcript evidence instead of guessing", () => {
+  const repeatPrompt = "Listen and repeat after me";
+  assert.equal(globalThis.GKInteraction.requiresAudioTranscript(repeatPrompt, [{ type: "audio", paused: false }]), true);
+  assert.equal(globalThis.GKInteraction.requiresAudioTranscript(repeatPrompt, [{ type: "audio", paused: false, captions: [{ cues: ["Buenos días."] }] }]), false);
+  assert.equal(globalThis.GKInteraction.requiresAudioTranscript("Repeat: Buenos días.", []), false);
+  assert.equal(globalThis.GKInteraction.requiresAudioTranscript("Translate this sentence into Spanish", []), false);
+});
+
+test("visible transcript evidence is taken only from lesson caption content or explicit displayed phrases", () => {
+  assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript("", [{ type: "visible-caption", description: "¿Cómo estás?" }]), true);
+  assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript("Say the following: Buenos días.", []), true);
+  assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript("Listen and repeat", []), false);
+});
