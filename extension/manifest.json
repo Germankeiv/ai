@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "GermanKeiv AI — Rosetta Assistant",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Speaking-only Spanish lesson assistant for Rosetta Stone in Edge and Chrome.",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "<all_urls>"
   ],
   "host_permissions": [
     "https://*.rosettastone.com/*",
