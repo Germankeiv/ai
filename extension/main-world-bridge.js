@@ -40,8 +40,20 @@
           const destination = context.createMediaStreamDestination();
           input.connect(destination);
           await resume;
-          micOutput = { context, destination };
-          const combinedTracks = [...stream.getVideoTracks(), ...destination.stream.getAudioTracks()];
+          const outputTrack = destination.stream.getAudioTracks()[0];
+          const cleanup = () => {
+            if (micOutput?.destination === destination) micOutput = null;
+            try { input.disconnect(); } catch (_) {}
+            try { inputStream.getAudioTracks().forEach(track => { if (track.readyState === "live") track.stop(); }); } catch (_) {}
+            try { context.close().catch(() => {}); } catch (_) {}
+          };
+          try {
+            const originalStop = outputTrack.stop.bind(outputTrack);
+            outputTrack.stop = () => { originalStop(); cleanup(); };
+          } catch (_) {}
+          outputTrack.addEventListener("ended", cleanup, { once: true });
+          micOutput = { context, destination, input, inputStream, originalStream: stream };
+          const combinedTracks = [...stream.getVideoTracks(), outputTrack];
           const combined = new MediaStream(combinedTracks);
           send("GK_MIC_READY", { sampleRate: context.sampleRate });
           return combined;
