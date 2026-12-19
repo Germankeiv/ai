@@ -642,7 +642,7 @@
         if (!phrase) { setStatus("I identified a speaking exercise, but the requested Spanish phrase is unclear. I will keep checking."); return; }
         const micPattern = /\\b(start recording|record answer|record response|microphone|mic|speak now|start speaking|tap to speak|record)\\b/i;
         const micStopPattern = /\\b(stop|mute|turn off|disable|cancel)\\b/i;
-        const hintedMic = Number.isInteger(Number(result.targetIndex)) && Number(result.targetIndex) >= 0
+        const hintedMic = result.targetIndex !== null && result.targetIndex !== undefined && Number.isInteger(Number(result.targetIndex)) && Number(result.targetIndex) >= 0
           ? snap.targets[Number(result.targetIndex)] : null;
         const micTarget = hintedMic && visible(hintedMic) && micPattern.test(label(hintedMic)) && !micStopPattern.test(label(hintedMic))
           ? hintedMic
