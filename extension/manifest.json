@@ -23,6 +23,18 @@
         "https://rosettastone.com/*"
       ],
       "js": [
+        "main-world-bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.rosettastone.com/*",
+        "https://rosettastone.com/*"
+      ],
+      "js": [
         "interaction.js",
         "content.js"
       ],
