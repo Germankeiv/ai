@@ -77,9 +77,6 @@
         throw Error("The generated Spanish audio data is invalid.");
       }
       const context = micOutput.context;
-      if (context.state === "suspended") {
-        context.resume().catch(error => send("GK_MIC_AUDIO_ERROR", { id: data.id, message: String(error?.message || error) }));
-      }
       const prepared = resample(samples, sourceRate, context.sampleRate);
       const buffer = context.createBuffer(1, prepared.length, context.sampleRate);
       buffer.copyToChannel(prepared, 0);
@@ -87,7 +84,14 @@
       source.buffer = buffer;
       source.connect(micOutput.destination);
       source.onended = () => send("GK_MIC_AUDIO_PLAYED", { id: data.id });
-      source.start();
+      const start = () => {
+        try { source.start(); }
+        catch (error) { send("GK_MIC_AUDIO_ERROR", { id: data.id, message: String(error?.message || error) }); }
+      };
+      if (context.state === "suspended") context.resume().then(start).catch(error =>
+        send("GK_MIC_AUDIO_ERROR", { id: data.id, message: String(error?.message || error) })
+      );
+      else start();
     } catch (error) {
       send("GK_MIC_AUDIO_ERROR", { id: data.id, message: String(error?.message || error).slice(0, 180) });
     }
