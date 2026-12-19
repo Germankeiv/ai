@@ -12,6 +12,7 @@
 <script type="module">
 const status = document.querySelector("#status");
 let visionModel = null, processor = null, textGenerator = null, loading = null;
+let libraryPromise = null, modelLibrary = null;
 let spanishSynthesizer = null, spanishTtsLoading = null;
 let activeMode = "vision";
 
@@ -86,45 +87,87 @@ async function loadTextBackup(pipeline, forceWasm = false) {
   return textGenerator;
 }
 
-async function loadModels() {
-  if (loading) return loading;
-  loading = (async () => {
-    reportStatus("Starting Transformers.js 4.3. Downloading the model runtime…", "loading");
-    const library = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0");
-    const { AutoProcessor, Qwen3_5ForConditionalGeneration, RawImage, pipeline, env } = library;
-    env.allowRemoteModels = true;
-    env.useBrowserCache = true;
+async function loadLibrary() {
+  if (modelLibrary) return modelLibrary;
+  if (!libraryPromise) {
+    libraryPromise = import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0").then(library => {
+      library.env.allowRemoteModels = true;
+      library.env.useBrowserCache = true;
+      modelLibrary = library;
+      return library;
+    }).catch(error => {
+      libraryPromise = null;
+      throw Error("Could not load the local AI runtime from the model CDN: " + String(error?.message || error));
+    });
+  }
+  return libraryPromise;
+}
 
-    try {
-      const modelId = "onnx-community/Qwen3.5-0.8B-ONNX";
-      reportStatus("Qwen3.5: downloading the image/text processor files…", "loading");
-      processor = await AutoProcessor.from_pretrained(modelId, {
-        progress_callback: info => loadingProgress("Qwen3.5 processor", info)
-      });
-      reportStatus("Qwen3.5: processor ready. Downloading and preparing the visual model weights…", "loading");
-      visionModel = await Qwen3_5ForConditionalGeneration.from_pretrained(modelId, {
-        dtype: { embed_tokens: "q4", vision_encoder: "fp16", decoder_model_merged: "q4" },
-        device: "webgpu",
-        progress_callback: info => loadingProgress("Qwen3.5 model", info)
-      });
-      activeMode = "vision";
-      reportStatus("Qwen3.5 visual model ready. It can inspect the visible lesson screenshot and text locally.", "ready");
-    } catch (visionError) {
-      reportStatus("Visual model could not start (" + String(visionError.message || visionError).slice(0, 120) + "). Loading text-only backup…", "fallback");
-      processor = null;
-      visionModel = null;
-      await loadTextBackup(pipeline);
-    }
-    return { AutoProcessor, Qwen3_5ForConditionalGeneration, RawImage, pipeline, env };
-  })();
-  try { return await loading; }
-  catch (error) {
-    loading = null;
-    reportStatus("AI model error: " + String(error?.message || error || "Unknown model error") + (error?.stack ? " | " + String(error.stack).split("\n").slice(0, 3).join(" ").slice(0, 260) : ""), "error");
+async function loadTextBackup(pipeline, forceWasm = false) {
+  if (textGenerator && !forceWasm) return textGenerator;
+  const modelId = "onnx-community/Qwen2.5-1.5B-Instruct";
+  if (forceWasm) {
+    // A generator that has just failed OrtRun may still hold a broken WebGPU session.
+    textGenerator = null;
+    reportStatus("Starting a clean CPU/WASM text model for speaking lesson analysis…", "fallback");
+  }
+  try {
+    textGenerator = await pipeline("text-generation", modelId, {
+      device: "wasm",
+      dtype: "q4",
+      progress_callback: info => loadingProgress("CPU/WASM speaking model", info)
+    });
+    activeMode = "text";
+    visionModel = null;
+    processor = null;
+    reportStatus("Local CPU/WASM speaking model is ready.", "ready");
+    return textGenerator;
+  } catch (error) {
+    textGenerator = null;
+    activeMode = "text";
+    reportStatus("CPU/WASM speaking model could not load: " + String(error?.message || error).slice(0, 180), "error");
     throw error;
   }
 }
 
+async function loadModels() {
+  if (loading) return loading;
+  loading = (async () => {
+    const library = await loadLibrary();
+    const { AutoProcessor, Qwen3_5ForConditionalGeneration, pipeline } = library;
+
+    // The visual model is optional. Speaking tasks that need only lesson text
+    // can still run through the smaller CPU/WASM text model.
+    try {
+      const modelId = "onnx-community/Qwen3.5-0.8B-ONNX";
+      reportStatus("Preparing visual model for picture-speaking lessons…", "loading");
+      processor = await AutoProcessor.from_pretrained(modelId, {
+        progress_callback: info => loadingProgress("Visual processor", info)
+      });
+      visionModel = await Qwen3_5ForConditionalGeneration.from_pretrained(modelId, {
+        dtype: { embed_tokens: "q4", vision_encoder: "fp16", decoder_model_merged: "q4" },
+        device: "webgpu",
+        progress_callback: info => loadingProgress("Visual model", info)
+      });
+      activeMode = "vision";
+      reportStatus("Visual model ready. Picture-speaking lessons can use image evidence.", "ready");
+    } catch (visionError) {
+      processor = null;
+      visionModel = null;
+      activeMode = "text";
+      reportStatus("Visual model unavailable; switching to CPU/WASM for text-based speaking lessons: " + String(visionError?.message || visionError).slice(0, 110), "fallback");
+      await loadTextBackup(pipeline);
+    }
+    return library;
+  })();
+  try {
+    return await loading;
+  } catch (error) {
+    loading = null;
+    reportStatus("AI model initialization failed: " + String(error?.message || error || "Unknown model error").slice(0, 220), "error");
+    throw error;
+  }
+}
 
 async function synthesizeSpanish(text, pipeline) {
   const phrase = String(text || "").trim();
@@ -259,7 +302,8 @@ async function analyze(snapshot, library) {
     }
   }
 
-  if (!textGenerator) throw Error("No compatible AI model is available.");
+  if (!textGenerator) await loadTextBackup(library.pipeline, true);
+  if (!textGenerator) throw Error("The CPU/WASM speaking model did not initialize. Check the model status above for the actual download or runtime error.");
   const messages = [
     { role: "system", content: SYSTEM_PROMPT + " You are in text-only fallback mode. You cannot see pictures or hear lesson audio; do not claim otherwise." },
     { role: "user", content: userPrompt + "\\nUse only visible page text and controls. If the answer depends on a picture or audio that has no transcript, choose wait.\\n/no_think" }
@@ -290,7 +334,7 @@ window.addEventListener("message", async event => {
       return;
     }
     try {
-      const library = await loadModels();
+      const library = await loadLibrary();
       const result = await synthesizeSpanish(phrase, library.pipeline);
       const audio = new Float32Array(result.audio);
       parent.postMessage({ id: data.id, speech: { audio: audio.buffer, samplingRate: result.samplingRate }, }, event.origin, [audio.buffer]);
