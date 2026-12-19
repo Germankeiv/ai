@@ -12,6 +12,7 @@
 <script type="module">
 const status = document.querySelector("#status");
 let visionModel = null, processor = null, textGenerator = null, loading = null;
+let spanishSynthesizer = null, spanishTtsLoading = null;
 let activeMode = "vision";
 
 function reportStatus(message, state = "loading") {
@@ -113,6 +114,34 @@ async function loadModels() {
     reportStatus("AI model error: " + String(error?.message || error || "Unknown model error") + (error?.stack ? " | " + String(error.stack).split("\n").slice(0, 3).join(" ").slice(0, 260) : ""), "error");
     throw error;
   }
+}
+
+
+async function synthesizeSpanish(text, pipeline) {
+  const phrase = String(text || "").trim();
+  if (!phrase || phrase.length > 500) throw Error("The Spanish speaking answer is empty or too long.");
+  if (!spanishSynthesizer) {
+    if (!spanishTtsLoading) {
+      spanishTtsLoading = pipeline("text-to-speech", "Xenova/mms-tts-spa", {
+        device: "wasm",
+        progress_callback: info => loadingProgress("Spanish speaking voice", info)
+      }).then(model => {
+        spanishSynthesizer = model;
+        reportStatus("Spanish speaking voice is ready. Audio is generated locally in this browser.", "ready");
+        return model;
+      }).catch(error => {
+        spanishTtsLoading = null;
+        throw error;
+      });
+    }
+    await spanishTtsLoading;
+  }
+  const result = await spanishSynthesizer(phrase);
+  if (!result || !(result.audio instanceof Float32Array) || !result.audio.length ||
+      !Number.isFinite(Number(result.sampling_rate)) || Number(result.sampling_rate) < 8000) {
+    throw Error("The Spanish voice model returned invalid audio.");
+  }
+  return { audio: result.audio, samplingRate: Number(result.sampling_rate) };
 }
 
 function parseResult(raw) {
@@ -243,7 +272,24 @@ window.addEventListener("message", async event => {
   if (!origin.startsWith("chrome-extension://") && !origin.startsWith("moz-extension://") &&
       origin !== "https://germankeiv.github.io" && !isRosettaOrigin) return;
   const data = event.data;
-  if (data?.type !== "GK_ROSETTA_ANALYZE" || !data.id || !data.snapshot) return;
+  if (!data?.id) return;
+  if (data.type === "GK_ROSETTA_SPEECH") {
+    const phrase = String(data.text || "").trim();
+    if (!phrase || phrase.length > 500) {
+      parent.postMessage({ id: data.id, error: "The requested Spanish phrase is empty or too long." }, event.origin);
+      return;
+    }
+    try {
+      const library = await loadModels();
+      const result = await synthesizeSpanish(phrase, library.pipeline);
+      const audio = new Float32Array(result.audio);
+      parent.postMessage({ id: data.id, speech: { audio: audio.buffer, samplingRate: result.samplingRate }, }, event.origin, [audio.buffer]);
+    } catch (error) {
+      parent.postMessage({ id: data.id, error: String(error.message || error) }, event.origin);
+    }
+    return;
+  }
+  if (data.type !== "GK_ROSETTA_ANALYZE" || !data.snapshot) return;
   try {
     const library = await loadModels();
     const result = await analyze(data.snapshot, library);
