@@ -10,5 +10,5 @@
 <button id="start" class="primary">Start speaking assistant</button><button id="pause">Stop assistant</button>
 <div class="status live" id="doingText">Waiting for you to start.</div>
 <div class="note" id="model">Spanish voice and speech analysis run locally in this browser. First use downloads the required models.</div>
-<div class="note">Generated Spanish audio is sent into Rosetta's active microphone stream. Edge still requires microphone permission. Rosetta must use the standard browser microphone API for direct audio mixing. The assistant checks Rosetta's visible feedback; audio delivery alone is not acceptance.</div>
+<div class="note">PRIVACY MODE: Rosetta receives only the generated Spanish audio. Your physical microphone track is stopped and is not mixed into the audio sent to Rosetta. Edge still requires the microphone permission prompt so the extension can replace Rosetta's requested audio track. This does not create a new Windows microphone device or a 'GermanKeiv Coms' option; that requires a separate virtual microphone driver. The assistant checks Rosetta's visible feedback; audio delivery alone is not acceptance.</div>
 </main><script src="popup.js"></script></body></html>
