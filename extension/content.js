@@ -381,23 +381,65 @@
     dragEvent(source, "dragend");
   }
 
-  function speak(value) {
-    if (!speech || !value) return Promise.resolve(false);
-    return new Promise(resolve => {
-      try {
-        speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(value);
-        utterance.lang = "es-ES";
-        utterance.rate = 0.88;
-        utterance.volume = 1.0;
-        let settled = false;
-        const finish = value => { if (settled) return; settled = true; clearTimeout(watchdog); resolve(value); };
-        const watchdog = setTimeout(() => finish(false), 25000);
-        utterance.onend = () => finish(true);
-        utterance.onerror = () => finish(false);
-        speechSynthesis.speak(utterance);
-      } catch (_) { resolve(false); }
+  function requestSpanishSpeech(text) {
+    return new Promise((resolve, reject) => {
+      if (!frameReady || !frame) return reject(Error("The local Spanish voice is not ready."));
+      const id = crypto.randomUUID();
+      const cleanup = () => { window.removeEventListener("message", receive); clearTimeout(timeout); };
+      const timeout = setTimeout(() => { cleanup(); reject(Error("Spanish voice generation timed out.")); }, 120000);
+      function receive(event) {
+        if (event.origin !== MODEL_ORIGIN || event.source !== frame.contentWindow || event.data?.id !== id) return;
+        cleanup();
+        if (event.data.error) return reject(Error(event.data.error));
+        const speechData = event.data.speech;
+        if (!speechData || !(speechData.audio instanceof ArrayBuffer) || !Number.isFinite(Number(speechData.samplingRate))) {
+          return reject(Error("The local Spanish voice returned an invalid audio response."));
+        }
+        resolve({ audio: new Float32Array(speechData.audio), samplingRate: Number(speechData.samplingRate) });
+      }
+      window.addEventListener("message", receive);
+      frame.contentWindow.postMessage({ type: "GK_ROSETTA_SPEECH", id, text: String(text) }, MODEL_ORIGIN);
     });
+  }
+
+  let spanishAudioContext = null;
+  async function speak(value) {
+    if (!speech || !value) return { played: false, engine: "disabled" };
+    try {
+      const generated = await requestSpanishSpeech(value);
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw Error("Web Audio is not supported in this browser.");
+      if (!spanishAudioContext || spanishAudioContext.state === "closed") spanishAudioContext = new AudioContextClass();
+      if (spanishAudioContext.state === "suspended") await spanishAudioContext.resume();
+      const buffer = spanishAudioContext.createBuffer(1, generated.audio.length, generated.samplingRate);
+      buffer.copyToChannel(generated.audio, 0);
+      const source = spanishAudioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(spanishAudioContext.destination);
+      await new Promise((resolve, reject) => {
+        const watchdog = setTimeout(() => { try { source.stop(); } catch (_) {} reject(Error("Spanish audio playback timed out.")); }, 45000);
+        source.onended = () => { clearTimeout(watchdog); resolve(); };
+        try { source.start(0); } catch (error) { clearTimeout(watchdog); reject(error); }
+      });
+      return { played: true, engine: "local-spanish-tts" };
+    } catch (ttsError) {
+      // Keep a browser-native fallback if the optional local TTS model cannot load.
+      return await new Promise(resolve => {
+        try {
+          speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(value);
+          utterance.lang = "es-ES";
+          utterance.rate = 0.88;
+          utterance.volume = 1.0;
+          let settled = false;
+          const finish = played => { if (settled) return; settled = true; clearTimeout(watchdog); resolve({ played, engine: "browser-speech", fallbackReason: String(ttsError.message || ttsError).slice(0, 100) }); };
+          const watchdog = setTimeout(() => finish(false), 25000);
+          utterance.onend = () => finish(true);
+          utterance.onerror = () => finish(false);
+          speechSynthesis.speak(utterance);
+        } catch (_) { resolve({ played: false, engine: "unavailable", fallbackReason: String(ttsError.message || ttsError).slice(0, 100) }); }
+      });
+    }
   }
 
   function clickTarget(el) {
@@ -595,7 +637,31 @@
         await completeActivity(snapshotKey, snap);
         return;
       }
-      if (result.action === "speak") { if (!result.value) { setStatus("I identified a speaking exercise, but the phrase is unclear. I will keep checking instead of stopping."); return; } lastActionKey = snapshotKey; lastActionAt = Date.now(); setStatus("I see: " + observation + " — I am saying: “" + result.value + "”."); const spoke = await speak(result.value); setStatus(spoke ? "I said: “" + result.value + "”. I am waiting for Rosetta Stone to respond." : "I tried to speak: “" + result.value + "”, but browser audio did not play. Check browser audio settings."); return; }
+      if (result.action === "speak") {
+        const phrase = String(result.value || "").trim();
+        if (!phrase) { setStatus("I identified a speaking exercise, but the requested Spanish phrase is unclear. I will keep checking."); return; }
+        const micPattern = /\\b(start recording|record answer|record response|microphone|mic|speak now|start speaking|tap to speak|record)\\b/i;
+        const micStopPattern = /\\b(stop|mute|turn off|disable|cancel)\\b/i;
+        const hintedMic = Number.isInteger(Number(result.targetIndex)) && Number(result.targetIndex) >= 0
+          ? snap.targets[Number(result.targetIndex)] : null;
+        const micTarget = hintedMic && visible(hintedMic) && micPattern.test(label(hintedMic)) && !micStopPattern.test(label(hintedMic))
+          ? hintedMic
+          : snap.targets.find(el => visible(el) && !disabled(el) && micPattern.test(label(el)) && !micStopPattern.test(label(el)));
+        lastActionKey = snapshotKey;
+        lastActionAt = Date.now();
+        if (micTarget && !/\\b(recording|listening|stop recording)\\b/i.test(label(micTarget)) && micTarget.getAttribute("aria-pressed") !== "true") {
+          try { clickTarget(micTarget); await new Promise(resolve => setTimeout(resolve, 650)); }
+          catch (error) { setStatus("I found the speaking control but could not activate it: " + String(error.message || error).slice(0, 120)); return; }
+        }
+        setStatus("Speaking the Spanish response: “" + phrase.slice(0, 120) + "”…");
+        const spoken = await speak(phrase);
+        if (!spoken.played) {
+          setStatus("I could not play the Spanish response. " + String(spoken.fallbackReason || "Check Edge audio permissions and output settings."));
+          return;
+        }
+        setStatus("Spanish audio played using " + spoken.engine + ". I am checking Rosetta's visible feedback; playback alone does not mean it accepted the answer.");
+        return;
+      }
 
       if (result.action === "click_at") {
         const x = Number(result.x), y = Number(result.y);
