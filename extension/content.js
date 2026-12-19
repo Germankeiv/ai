@@ -464,46 +464,23 @@
     });
   }
 
-  let spanishAudioContext = null;
   async function speak(value, preferredWindow) {
-    if (!speech || !value) return { played: false, engine: "disabled" };
+    if (!speech || !value) return { played: false, engine: "disabled", error: "Spanish speaking is turned off in the extension settings." };
+    let generated;
     try {
-      const generated = await requestSpanishSpeech(value);
-      const microphoneResult = await playSpeechIntoMicrophone(generated, preferredWindow);
-      if (microphoneResult.played) return { played: true, engine: "direct-microphone-input" };
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw Error("Web Audio is not supported in this browser.");
-      if (!spanishAudioContext || spanishAudioContext.state === "closed") spanishAudioContext = new AudioContextClass();
-      if (spanishAudioContext.state === "suspended") await spanishAudioContext.resume();
-      const buffer = spanishAudioContext.createBuffer(1, generated.audio.length, generated.samplingRate);
-      buffer.copyToChannel(generated.audio, 0);
-      const source = spanishAudioContext.createBufferSource();
-      source.buffer = buffer;
-      source.connect(spanishAudioContext.destination);
-      await new Promise((resolve, reject) => {
-        const watchdog = setTimeout(() => { try { source.stop(); } catch (_) {} reject(Error("Spanish audio playback timed out.")); }, 45000);
-        source.onended = () => { clearTimeout(watchdog); resolve(); };
-        try { source.start(0); } catch (error) { clearTimeout(watchdog); reject(error); }
-      });
-      return { played: true, engine: "local-spanish-tts" };
-    } catch (ttsError) {
-      // Keep a browser-native fallback if the optional local TTS model cannot load.
-      return await new Promise(resolve => {
-        try {
-          speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(value);
-          utterance.lang = "es-ES";
-          utterance.rate = 0.88;
-          utterance.volume = 1.0;
-          let settled = false;
-          const finish = played => { if (settled) return; settled = true; clearTimeout(watchdog); resolve({ played, engine: "browser-speech", fallbackReason: String(ttsError.message || ttsError).slice(0, 100) }); };
-          const watchdog = setTimeout(() => finish(false), 25000);
-          utterance.onend = () => finish(true);
-          utterance.onerror = () => finish(false);
-          speechSynthesis.speak(utterance);
-        } catch (_) { resolve({ played: false, engine: "unavailable", fallbackReason: String(ttsError.message || ttsError).slice(0, 100) }); }
-      });
+      generated = await requestSpanishSpeech(value);
+    } catch (error) {
+      return { played: false, engine: "unavailable", error: "Spanish voice generation failed: " + String(error?.message || error).slice(0, 150) };
     }
+    const microphoneResult = await playSpeechIntoMicrophone(generated, preferredWindow);
+    if (!microphoneResult.played) {
+      return {
+        played: false,
+        engine: "microphone-unavailable",
+        error: String(microphoneResult.error || "Rosetta has not opened a microphone stream.").slice(0, 180)
+      };
+    }
+    return { played: true, engine: "direct-microphone-input" };
   }
 
   function clickTarget(el) {
@@ -725,10 +702,10 @@
         setStatus("Speaking the Spanish response: “" + phrase.slice(0, 120) + "”…");
         const spoken = await speak(phrase, micTarget?.ownerDocument?.defaultView);
         if (!spoken.played) {
-          setStatus("I could not play the Spanish response. " + String(spoken.fallbackReason || "Check Edge audio permissions and output settings."));
+          setStatus("I could not send the Spanish response into Rosetta's microphone. " + String(spoken.error || "Check microphone permission and restart the speaking prompt."));
           return;
         }
-        setStatus("Spanish audio played using " + spoken.engine + ". I am checking Rosetta's visible feedback; playback alone does not mean it accepted the answer.");
+        setStatus("Spanish answer sent directly into Rosetta's microphone using the local voice. I am checking Rosetta's visible feedback; audio delivery alone does not mean it accepted the answer.");
         return;
       }
 
