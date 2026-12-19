@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GermanKeiv AI</title><link rel="stylesheet" href="popup.css"></head>
-<body><header><div class="logo">GK</div><div><strong>GermanKeiv AI</strong><small>ROSETTA STONE ASSISTANT · VERSION <span id="version">…</span></small></div></header>
-<main><div class="status" id="status">Checking Rosetta Stone tab…</div>
-<label class="toggle" for="lessonCount">Practice session length</label><select id="lessonCount" aria-label="Number of course activities"><option value="0" selected>Keep going until I stop it</option><option value="1">1 activity</option><option value="2">2 activities</option><option value="3">3 activities</option><option value="4">4 activities</option><option value="5">5 activities</option><option value="6">6 activities</option><option value="7">7 activities</option><option value="8">8 activities</option><option value="9">9 activities</option><option value="10">10 activities</option><option value="11">11 activities</option><option value="12">12 activities</option><option value="13">13 activities</option><option value="14">14 activities</option><option value="15">15 activities</option><option value="16">16 activities</option><option value="17">17 activities</option><option value="18">18 activities</option></select>
-<button id="start" class="primary">Start automatic practice</button><button id="pause">Pause assistant</button><section class="progress-card"><div class="progress-head"><strong>Activities completed</strong><span id="progressText">0 / 1</span></div><progress id="taskProgress" max="1" value="0"></progress><div class="doing"><strong>What it is doing</strong><span id="doingText">Waiting for you to start.</span></div></section>
-<label class="toggle"><input type="checkbox" id="speech" checked> Speak Spanish answers</label>
-<label class="toggle"><input type="checkbox" id="review"> Ask before each answer</label>
-<div class="note" id="model">AI model: Qwen3.5 0.8B visual model, with Qwen2.5 1.5B text-only backup. First start downloads a new model.</div>
-<div class="note">For picture questions, start from this popup while the Rosetta tab is active so the AI can inspect the screen locally. It can read lesson-provided captions/transcripts when available, but it cannot transcribe raw lesson audio or hear it directly. Speech playback may not reach Rosetta's microphone on every computer. Pause or Stop is always available.</div>
+<body><header><div class="logo">GK</div><div><strong>GermanKeiv AI</strong><small>ROSETTA SPEAKING ASSISTANT · VERSION <span id="version">…</span></small></div></header>
+<main><div class="status" id="status">Checking Rosetta Stone tab…</div><h2>Speaking exercises to handle</h2>
+<p class="intro">Choose which speaking activities GermanKeiv AI should recognize. Other exercise types are ignored.</p>
+<label class="choice"><input type="checkbox" data-speaking-type="listen_repeat" checked><span><strong>Listen and repeat</strong><small>Repeat the exact phrase Rosetta provides, when its transcript is accessible.</small></span></label>
+<label class="choice"><input type="checkbox" data-speaking-type="read_speak" checked><span><strong>Read and speak</strong><small>Speak the displayed Spanish word or sentence.</small></span></label>
+<label class="choice"><input type="checkbox" data-speaking-type="picture_speak" checked><span><strong>Picture speaking</strong><small>Name the pictured object or action in Spanish.</small></span></label>
+<label class="choice"><input type="checkbox" data-speaking-type="question_answer" checked><span><strong>Question and answer</strong><small>Answer the visible Spanish speaking question.</small></span></label>
+<button id="start" class="primary">Start speaking assistant</button><button id="pause">Stop assistant</button>
+<div class="status live" id="doingText">Waiting for you to start.</div>
+<div class="note" id="model">Spanish voice and speech analysis run locally in this browser. First use downloads the required models.</div>
+<div class="note">Generated Spanish audio is sent into Rosetta's active microphone stream. Edge still requires microphone permission. Rosetta must use the standard browser microphone API for direct audio mixing. The assistant checks Rosetta's visible feedback; audio delivery alone is not acceptance.</div>
 </main><script src="popup.js"></script></body></html>
