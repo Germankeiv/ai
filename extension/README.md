@@ -4,11 +4,11 @@
 
 This release narrows the extension to speaking exercises only. The popup lets the user enable or disable four supported types: listen-and-repeat, read-and-speak, picture speaking, and question-and-answer. Non-speaking exercises are ignored; the extension no longer selects multiple-choice answers, fills writing fields, performs grammar tasks, or runs general lesson interactions.
 
-Spanish speech is generated locally using the Spanish MMS-TTS model and mixed into the active Rosetta microphone stream through the main-world Web Audio bridge. The bridge preserves the real microphone input and adds the generated audio to the stream Rosetta receives. It does not grant microphone permission or bypass Edge's permission prompt. If Rosetta does not expose an active supported microphone stream, the extension reports that instead of claiming delivery.
+Spanish speech is generated locally using the Spanish MMS-TTS model and mixed into the active Rosetta microphone stream through the main-world Web Audio bridge. The bridge deliberately does not connect the physical microphone to the outgoing stream. It stops the physical microphone track and sends only generated Spanish audio through the synthetic track Rosetta receives. Edge still requires microphone permission so the extension can replace the requested audio stream. It does not create a new Windows microphone device; a separately installed virtual microphone driver is required for a named device to appear in Rosetta's input selector. If Rosetta does not expose an active supported microphone stream, the extension reports that instead of claiming delivery.
 
 Accuracy safeguards: listen-and-repeat requires an exact lesson-provided transcript, caption, or phrase; read-and-speak uses the displayed Spanish; picture speaking requires visual evidence; question-and-answer requires the actual question. If the necessary evidence is unavailable, the assistant waits rather than inventing an answer. Rosetta's visible feedback is checked separately from audio delivery.
 
-The local TTS model is Xenova MMS-TTS Spanish and is downloaded by the browser on first use. A live test on the user's Rosetta course and Edge microphone configuration is still required; repository tests cannot prove Rosetta accepts the generated voice.
+The local TTS model is Xenova MMS-TTS Spanish and is downloaded by the browser on first use. TTS model loading is separated from the lesson-reasoning model so a vision-model initialization failure does not block speech synthesis. Text-based speaking analysis has an explicit CPU/WASM fallback. A live test on the user's Rosetta course and Edge microphone configuration is still required; repository tests cannot prove Rosetta accepts the generated voice.
 
 ## Install / update
 
@@ -25,6 +25,6 @@ The extension is Manifest V3, uses no Python/Ollama/API key, and is limited to R
 
 - Listen-and-repeat cannot reliably reproduce an audio-only phrase unless Rosetta exposes its transcript/captions or exact phrase in the lesson page.
 - Picture speaking requires the visual model to initialize and the current image to be visible.
-- Direct microphone audio mixing depends on Rosetta using the standard browser `getUserMedia` audio path and on microphone permission being granted.
+- Synthetic-only audio routing depends on Rosetta using the standard browser `getUserMedia` audio path and on microphone permission being granted. The real microphone is not forwarded. A separate virtual audio driver is needed if you want a named 'GermanKeiv Coms' device in the Windows/Rosetta microphone dropdown.
 - Audio delivered to the microphone is not proof of recognition. The assistant waits for Rosetta's visible feedback.
 - The local TTS model has its own license and hosting terms; review these before redistribution.
