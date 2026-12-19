@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.9
+
+Speaking prompts are now classified as listen-and-repeat, written translation, picture naming, or question-and-answer. The assistant refuses to invent a phrase for listen-and-repeat tasks when no lesson caption/transcript or explicitly displayed phrase is available; it waits for usable evidence instead. This addresses a key source of incorrect answers: generating a plausible Spanish phrase without access to the exact audio prompt.
+
 ## Version 1.6.8
 
 Adds a main-world microphone mixer for Rosetta pages. When Rosetta requests microphone access through the standard browser getUserMedia API, the extension preserves the real microphone input and mixes the locally generated Spanish speech into the audio stream Rosetta receives. It does not grant microphone permission or bypass the browser permission prompt. If the page uses an unsupported capture path, has no active microphone stream, or audio mixing cannot start, the assistant falls back to computer-speaker playback. Visible Rosetta feedback is still required to confirm acceptance; this path has not yet been validated against the user's live course.
