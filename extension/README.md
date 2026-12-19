@@ -1,6 +1,8 @@
 # GermanKeiv AI — Edge / Chrome extension
 
-## Version 1.7.1
+## Version 1.7.2
+
+Expanded lesson reading for speaking exercises: the extension now collects rendered lesson text, accessibility labels, lesson prompt/phrase metadata exposed in the DOM, and open shadow-root text. The model searches this evidence for the exact expected phrase before deciding whether it can speak. Audio-only prompts with no phrase exposed by the page still cannot be solved by guessing.
 
 Fixes extension downloads by publishing a dedicated extension-only ZIP at the Pages download page. The archive contains the required `extension/manifest.json` at its root-level extension folder, rather than making users search through the full Python project archive. Improves the Rosetta speech bridge by installing the microphone wrapper with an explicit property definition and refusing to claim speech was delivered when Rosetta has not opened a usable microphone stream. Spanish speech is generated locally and sent into the active Rosetta microphone stream; the extension no longer treats speaker playback as successful microphone input.
 
