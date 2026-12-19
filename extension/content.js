@@ -81,6 +81,68 @@
 
   const selector = "button,[role='button'],[role='radio'],[role='option'],[role='checkbox'],[role='tab'],[role='menuitem'],[role='menuitemcheckbox'],[role='menuitemradio'],[role='textbox'],[role='gridcell'],[role='listitem'],[role='switch'],[role='combobox'],input:not([type='password']),textarea,[contenteditable='true'],[tabindex]:not([tabindex='-1']),[draggable='true'],label,select,summary";
 
+
+  const micBridgeReadyWindows = new Set();
+  const micBridgePending = new Map();
+  const micBridgeListeners = new WeakSet();
+
+  function watchMicBridge() {
+    for (const doc of documents()) {
+      const view = doc.defaultView;
+      if (!view || micBridgeListeners.has(view)) continue;
+      micBridgeListeners.add(view);
+      view.addEventListener("message", event => {
+        if (event.source !== view || event.data?.source !== "GK_MAIN_WORLD") return;
+        const data = event.data;
+        if (data.type === "GK_MIC_READY") micBridgeReadyWindows.add(view);
+        if (data.type === "GK_MIC_NOT_READY") micBridgeReadyWindows.delete(view);
+        if (data.type === "GK_MIC_AUDIO_PLAYED" || data.type === "GK_MIC_AUDIO_ERROR") {
+          const resolve = micBridgePending.get(data.id);
+          if (resolve) {
+            micBridgePending.delete(data.id);
+            resolve(data.type === "GK_MIC_AUDIO_PLAYED" ? { played: true } : { played: false, error: String(data.message || "Microphone audio injection failed.") });
+          }
+        }
+      });
+      try { view.postMessage({ source: "GK_EXTENSION", type: "GK_QUERY_MIC_BRIDGE" }, "*"); } catch (_) {}
+    }
+  }
+
+  async function playSpeechIntoMicrophone(generated, preferredWindow) {
+    watchMicBridge();
+    let targetWindow = preferredWindow && micBridgeReadyWindows.has(preferredWindow) ? preferredWindow : null;
+    if (!targetWindow) {
+      await new Promise(resolve => setTimeout(resolve, 450));
+      targetWindow = preferredWindow && micBridgeReadyWindows.has(preferredWindow) ? preferredWindow :
+        Array.from(micBridgeReadyWindows).find(view => {
+          try { return !!view.document && view.document.defaultView === view; } catch (_) { return false; }
+        });
+    }
+    if (!targetWindow) return { played: false, error: "No active Rosetta microphone stream is available for direct audio input." };
+    const id = crypto.randomUUID();
+    return await new Promise(resolve => {
+      const timeout = setTimeout(() => {
+        micBridgePending.delete(id);
+        resolve({ played: false, error: "Rosetta did not finish receiving the generated speech audio." });
+      }, 35000);
+      micBridgePending.set(id, result => { clearTimeout(timeout); resolve(result); });
+      try {
+        const audio = new Float32Array(generated.audio).buffer;
+        targetWindow.postMessage({
+          source: "GK_EXTENSION",
+          type: "GK_PLAY_SYNTHETIC_SPEECH",
+          id,
+          audio,
+          samplingRate: generated.samplingRate
+        }, "*", [audio]);
+      } catch (error) {
+        clearTimeout(timeout);
+        micBridgePending.delete(id);
+        resolve({ played: false, error: String(error.message || error).slice(0, 160) });
+      }
+    });
+  }
+
   function elementsIn(doc) {
     const found = [], seen = new Set();
     function scan(root) {
@@ -403,10 +465,12 @@
   }
 
   let spanishAudioContext = null;
-  async function speak(value) {
+  async function speak(value, preferredWindow) {
     if (!speech || !value) return { played: false, engine: "disabled" };
     try {
       const generated = await requestSpanishSpeech(value);
+      const microphoneResult = await playSpeechIntoMicrophone(generated, preferredWindow);
+      if (microphoneResult.played) return { played: true, engine: "direct-microphone-input" };
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) throw Error("Web Audio is not supported in this browser.");
       if (!spanishAudioContext || spanishAudioContext.state === "closed") spanishAudioContext = new AudioContextClass();
@@ -654,7 +718,7 @@
           catch (error) { setStatus("I found the speaking control but could not activate it: " + String(error.message || error).slice(0, 120)); return; }
         }
         setStatus("Speaking the Spanish response: “" + phrase.slice(0, 120) + "”…");
-        const spoken = await speak(phrase);
+        const spoken = await speak(phrase, micTarget?.ownerDocument?.defaultView);
         if (!spoken.played) {
           setStatus("I could not play the Spanish response. " + String(spoken.fallbackReason || "Check Edge audio permissions and output settings."));
           return;
