@@ -869,10 +869,28 @@
   });
 
   let mutationQueued = false;
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver(records => {
     if (!enabled || busy || mutationQueued) return;
+
+    // The assistant's own status text changes on every step. Observing those
+    // mutations caused the observer to wake itself repeatedly, creating a
+    // tight analyze/status/analyze loop that could make Rosetta feel frozen.
+    // Only lesson-page mutations should wake the assistant.
+    const lessonChanged = records.some(record => {
+      const target = record.target?.nodeType === 1
+        ? record.target
+        : record.target?.parentElement;
+      if (target && (target === panel || panel.contains(target))) return false;
+      if (target === frame) return false;
+      return true;
+    });
+    if (!lessonChanged) return;
+
     mutationQueued = true;
-    setTimeout(() => { mutationQueued = false; if (enabled && !busy) step(); }, 900);
+    setTimeout(() => {
+      mutationQueued = false;
+      if (enabled && !busy) step();
+    }, 900);
   });
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
   setInterval(() => { if (enabled && !busy) step(); }, 5500);
