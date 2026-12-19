@@ -36,23 +36,25 @@
           if (!AudioContextClass) throw Error("Web Audio is unavailable in this frame.");
           const context = new AudioContextClass();
           if (context.state === "suspended") await context.resume();
-          const inputStream = new MediaStream(stream.getAudioTracks());
-          const input = context.createMediaStreamSource(inputStream);
+          // Privacy mode: Rosetta receives a synthetic audio-only track.
+          // Do not connect the physical microphone source to this destination.
+          const physicalMicTracks = stream.getAudioTracks();
           const destination = context.createMediaStreamDestination();
-          input.connect(destination);
           const outputTrack = destination.stream.getAudioTracks()[0];
           const cleanup = () => {
             if (micOutput?.destination === destination) micOutput = null;
-            try { input.disconnect(); } catch (_) {}
-            try { inputStream.getAudioTracks().forEach(track => { if (track.readyState === "live") track.stop(); }); } catch (_) {}
+            try { physicalMicTracks.forEach(track => { if (track.readyState === "live") track.stop(); }); } catch (_) {}
             try { context.close().catch(() => {}); } catch (_) {}
           };
+          // Release the real microphone immediately; the generated destination
+          // track remains live and receives only audio added by this extension.
+          try { physicalMicTracks.forEach(track => track.stop()); } catch (_) {}
           try {
             const originalStop = outputTrack.stop.bind(outputTrack);
             outputTrack.stop = () => { originalStop(); cleanup(); };
           } catch (_) {}
           outputTrack.addEventListener("ended", cleanup, { once: true });
-          micOutput = { context, destination, input, inputStream, originalStream: stream };
+          micOutput = { context, destination, originalStream: stream };
           const combined = new MediaStream([...stream.getVideoTracks(), outputTrack]);
           send("GK_MIC_READY", { sampleRate: context.sampleRate });
           return combined;
