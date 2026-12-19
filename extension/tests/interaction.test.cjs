@@ -103,3 +103,14 @@ test("visible transcript evidence is taken only from lesson caption content or e
   assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript("Say the following: Buenos días.", []), true);
   assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript("Listen and repeat", []), false);
 });
+
+test("lesson DOM evidence includes exact lesson phrase metadata when exposed", () => {
+  const phrase = "Buenos días, ¿cómo estás?";
+  const evidence = [
+    { kind: "visible-accessible-label", text: "Listen and repeat" },
+    { kind: "accessible-label", text: phrase, frame: 1 }
+  ];
+  assert.equal(globalThis.GKInteraction.hasUsableSpeechTranscript(
+    "Listen and repeat", evidence.map(item => ({ type: "visible-caption", description: item.text }))
+  ), true);
+});
