@@ -6,7 +6,7 @@
   const MODEL_URL = "https://germankeiv.github.io/ai/web/model.html";
   const MODEL_ORIGIN = "https://germankeiv.github.io";
   let enabled = false, busy = false, frame = null, frameReady = false;
-  let speech = true, review = false, lastActionKey = "", lastActionAt = 0;
+  let speech = true, review = false, speakingTypes = new Set(["listen_repeat","read_speak","picture_speak","question_answer"]), lastActionKey = "", lastActionAt = 0;
   let sessionLimit = 0, sessionCompleted = 0, sessionActive = false, lastCompletedSnapshot = "";
   const MINIMUM_SCORE = 90;
 
@@ -322,7 +322,7 @@
     });
     const pageText = texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 18000);
     const visibleScores = globalThis.GKInteraction.extractVisibleScores(pageText);
-    return { targets, payload: { title: document.title, text: pageText, lessonEvidence: lessonEvidence.slice(0, 240), controls, media, visibleScores } };
+    return { targets, payload: { title: document.title, text: pageText, lessonEvidence: lessonEvidence.slice(0, 240), controls, media, visibleScores, speakingTypes: Array.from(speakingTypes) } };
   }
 
   let lastScreenshotRequestAt = 0;
@@ -671,7 +671,7 @@
       const result = await askModel({ ...snap.payload, screenshot });
       if (!enabled) return;
       if (!result || !Number.isFinite(Number(result.confidence)) ||
-          !["click","type","select","drag","drag_at","click_at","key","speak","wait","retry","done"].includes(result.action)) {
+          !["speak","wait","retry","done"].includes(result.action)) {
         setStatus("I cannot read the lesson feedback clearly yet. I will keep checking instead of guessing.");
         return;
       }
@@ -751,6 +751,8 @@
         return;
       }
       if (result.action === "speak") {
+        const exerciseType = String(result.exerciseType || "");
+        if (!speakingTypes.has(exerciseType)) { setStatus("This is not one of your enabled speaking exercise types. Skipping it without answering."); return; }
         if (globalThis.GKInteraction.requiresAudioTranscript(snap.payload.text, snap.payload.media)) {
           setStatus("This is a listen-and-repeat speaking prompt, but Rosetta has not exposed the spoken phrase as text or captions. I will not guess and submit a likely-wrong answer; waiting for usable transcript evidence.");
           return;
@@ -771,7 +773,7 @@
           try { clickTarget(micTarget); await new Promise(resolve => setTimeout(resolve, 650)); }
           catch (error) { setStatus("I found the speaking control but could not activate it: " + String(error.message || error).slice(0, 120)); return; }
         }
-        setStatus("Speaking the Spanish response: “" + phrase.slice(0, 120) + "”…");
+        setStatus("Sending the " + exerciseType.replace(/_/g, " ") + " response to Rosetta: “" + phrase.slice(0, 120) + "”…");
         const spoken = await speak(phrase, micTarget?.ownerDocument?.defaultView);
         if (!spoken.played) {
           setStatus("I could not send the Spanish response into Rosetta's microphone. " + String(spoken.error || "Check microphone permission and restart the speaking prompt."));
@@ -903,12 +905,14 @@
     }
     if (changes.gkSpeech) speech = changes.gkSpeech.newValue !== false;
     if (changes.gkReview) review = !!changes.gkReview.newValue;
+    if (changes.gkSpeakingTypes) speakingTypes = new Set(globalThis.GKInteraction.normalizeSpeakingTypes(changes.gkSpeakingTypes.newValue));
   }); } catch (_) {}
 
-  safeStorageGet(["gkEnabled","gkSpeech","gkReview","gkSessionLimit","gkSessionCompleted","gkSessionActive","gkLastCompletedSnapshot"]).then(settings => {
+  safeStorageGet(["gkEnabled","gkSpeech","gkReview","gkSpeakingTypes","gkSessionLimit","gkSessionCompleted","gkSessionActive","gkLastCompletedSnapshot"]).then(settings => {
     enabled = !!settings.gkEnabled;
     speech = settings.gkSpeech !== false;
     review = !!settings.gkReview;
+    speakingTypes = new Set(globalThis.GKInteraction.normalizeSpeakingTypes(settings.gkSpeakingTypes));
     sessionLimit = Math.min(18, Math.max(0, Number(settings.gkSessionLimit) || 0));
     sessionCompleted = Math.max(0, Number(settings.gkSessionCompleted) || 0);
     sessionActive = !!settings.gkSessionActive;
