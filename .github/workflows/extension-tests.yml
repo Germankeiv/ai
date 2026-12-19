@@ -3,10 +3,12 @@ on:
   push:
     paths:
       - "extension/**"
+      - "web/model.html"
       - ".github/workflows/extension-tests.yml"
   pull_request:
     paths:
       - "extension/**"
+      - "web/model.html"
       - ".github/workflows/extension-tests.yml"
 jobs:
   test:
