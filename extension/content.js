@@ -188,10 +188,82 @@
     return values.filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 220);
   }
 
+  function collectLessonEvidence(doc) {
+    const evidence = [];
+    const seen = new Set();
+    const add = (kind, value) => {
+      const text = String(value || "").replace(/\\s+/g, " ").trim();
+      if (!text || text.length < 2 || text.length > 700) return;
+      const key = kind + ":" + text;
+      if (seen.has(key)) return;
+      seen.add(key);
+      evidence.push({ kind, text });
+    };
+
+    // Read text the lesson actually renders, plus accessibility labels that
+    // screen readers and assistive technology use for the same exercise.
+    const bodyText = String(doc.body?.innerText || "").trim();
+    add("rendered-page-text", bodyText.slice(0, 12000));
+    const selectors = [
+      "h1,h2,h3,h4,p,li,dt,dd,figcaption,legend,label",
+      "[aria-label],[aria-labelledby],[title],[alt]",
+      "[data-testid],[data-qa],[data-prompt],[data-phrase],[data-translation],[data-sentence],[data-text]",
+      "audio[aria-label],video[aria-label],input:not([type='password']),textarea,[contenteditable='true']",
+      "[role='heading'],[role='img'],[role='status'],[role='alert'],[aria-live]"
+    ].join(",");
+    for (const el of doc.querySelectorAll(selectors)) {
+      const isVisible = visible(el);
+      const accessible = [
+        el.getAttribute("aria-label"),
+        el.getAttribute("title"),
+        el.getAttribute("alt"),
+        el.getAttribute("data-prompt"),
+        el.getAttribute("data-phrase"),
+        el.getAttribute("data-translation"),
+        el.getAttribute("data-sentence"),
+        el.getAttribute("data-text")
+      ].filter(Boolean);
+      if (el.getAttribute("aria-labelledby")) {
+        for (const id of el.getAttribute("aria-labelledby").split(/\\s+/)) {
+          const labelled = doc.getElementById(id);
+          if (labelled) accessible.push(labelled.innerText || labelled.textContent);
+        }
+      }
+      for (const value of accessible) add(isVisible ? "visible-accessible-label" : "accessible-label", value);
+      if (isVisible && !["INPUT","TEXTAREA"].includes(el.tagName)) {
+        const text = el.innerText || el.textContent;
+        if (text && text.length <= 700) add("visible-lesson-text", text);
+      }
+      if (["INPUT","TEXTAREA"].includes(el.tagName) && el.type !== "password") {
+        add("lesson-input-value", el.value);
+        add("lesson-input-placeholder", el.getAttribute("placeholder"));
+      }
+    }
+
+    // Include text inside open shadow roots used by some interactive lesson widgets.
+    const scanShadow = root => {
+      for (const host of root.querySelectorAll?.("*") || []) {
+        if (!host.shadowRoot) continue;
+        for (const el of host.shadowRoot.querySelectorAll("h1,h2,h3,p,li,label,[aria-label],[title],[alt],[data-prompt],[data-phrase],[data-translation],[data-sentence],[data-text]")) {
+          const isVisible = visible(el);
+          add(isVisible ? "shadow-lesson-text" : "shadow-accessible-label",
+            [el.innerText, el.getAttribute("aria-label"), el.getAttribute("title"),
+             el.getAttribute("alt"), el.getAttribute("data-prompt"),
+             el.getAttribute("data-phrase"), el.getAttribute("data-translation"),
+             el.getAttribute("data-sentence"), el.getAttribute("data-text")].filter(Boolean).join(" "));
+        }
+        scanShadow(host.shadowRoot);
+      }
+    };
+    scanShadow(doc);
+    return evidence.slice(0, 180);
+  }
+
   function snapshot() {
-    const targets = [], controls = [], texts = [], media = [];
+    const targets = [], controls = [], texts = [], media = [], lessonEvidence = [];
     documents().forEach((doc, frameIndex) => {
-      texts.push((doc.body && doc.body.innerText || "").slice(0, 5500));
+      texts.push((doc.body && doc.body.innerText || "").slice(0, 12000));
+      lessonEvidence.push(...collectLessonEvidence(doc).map(item => ({ ...item, frame: frameIndex })));
 
       // Read captions/transcripts exposed by the lesson itself.
       for (const mediaEl of doc.querySelectorAll("audio,video")) {
@@ -248,9 +320,9 @@
           bounds: { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) } });
       }
     });
-    const pageText = texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 9000);
+    const pageText = texts.join("\\n--- embedded lesson frame ---\\n").slice(0, 18000);
     const visibleScores = globalThis.GKInteraction.extractVisibleScores(pageText);
-    return { targets, payload: { title: document.title, text: pageText, controls, media, visibleScores } };
+    return { targets, payload: { title: document.title, text: pageText, lessonEvidence: lessonEvidence.slice(0, 240), controls, media, visibleScores } };
   }
 
   let lastScreenshotRequestAt = 0;
