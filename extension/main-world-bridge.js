@@ -4,6 +4,7 @@
   window.__gkRosettaMicBridge = true;
 
   let micOutput = null;
+  const patched = { getUserMedia: false };
   const send = (type, detail = {}) => {
     try { window.postMessage({ source: "GK_MAIN_WORLD", type, ...detail }, "*"); } catch (_) {}
   };
@@ -27,19 +28,18 @@
   if (mediaDevices && typeof mediaDevices.getUserMedia === "function") {
     const originalGetUserMedia = mediaDevices.getUserMedia.bind(mediaDevices);
     try {
-      mediaDevices.getUserMedia = async constraints => {
+      const wrappedGetUserMedia = async constraints => {
         const stream = await originalGetUserMedia(constraints);
         if (!constraints || !constraints.audio || !stream.getAudioTracks().length) return stream;
         try {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           if (!AudioContextClass) throw Error("Web Audio is unavailable in this frame.");
           const context = new AudioContextClass();
-          const resume = context.state === "suspended" ? context.resume().catch(() => {}) : Promise.resolve();
+          if (context.state === "suspended") await context.resume();
           const inputStream = new MediaStream(stream.getAudioTracks());
           const input = context.createMediaStreamSource(inputStream);
           const destination = context.createMediaStreamDestination();
           input.connect(destination);
-          await resume;
           const outputTrack = destination.stream.getAudioTracks()[0];
           const cleanup = () => {
             if (micOutput?.destination === destination) micOutput = null;
@@ -53,8 +53,7 @@
           } catch (_) {}
           outputTrack.addEventListener("ended", cleanup, { once: true });
           micOutput = { context, destination, input, inputStream, originalStream: stream };
-          const combinedTracks = [...stream.getVideoTracks(), outputTrack];
-          const combined = new MediaStream(combinedTracks);
+          const combined = new MediaStream([...stream.getVideoTracks(), outputTrack]);
           send("GK_MIC_READY", { sampleRate: context.sampleRate });
           return combined;
         } catch (error) {
@@ -62,6 +61,13 @@
           return stream;
         }
       };
+      // Defining an own method is more reliable than assignment on browser
+      // MediaDevices implementations whose prototype accessor is non-writable.
+      Object.defineProperty(mediaDevices, "getUserMedia", {
+        configurable: true, enumerable: true, writable: true, value: wrappedGetUserMedia
+      });
+      patched.getUserMedia = mediaDevices.getUserMedia === wrappedGetUserMedia;
+      if (!patched.getUserMedia) throw Error("Could not install the Rosetta microphone audio bridge.");
     } catch (error) {
       send("GK_MIC_ERROR", { message: "Could not connect the local speech mixer: " + String(error?.message || error).slice(0, 150) });
     }
