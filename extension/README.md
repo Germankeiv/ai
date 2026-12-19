@@ -1,5 +1,9 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.7.1
+
+Fixes extension downloads by publishing a dedicated extension-only ZIP at the Pages download page. The archive contains the required `extension/manifest.json` at its root-level extension folder, rather than making users search through the full Python project archive. Improves the Rosetta speech bridge by installing the microphone wrapper with an explicit property definition and refusing to claim speech was delivered when Rosetta has not opened a usable microphone stream. Spanish speech is generated locally and sent into the active Rosetta microphone stream; the extension no longer treats speaker playback as successful microphone input.
+
 ## Version 1.6.9
 
 Speaking prompts are now classified as listen-and-repeat, written translation, picture naming, or question-and-answer. The assistant refuses to invent a phrase for listen-and-repeat tasks when no lesson caption/transcript or explicitly displayed phrase is available; it waits for usable evidence instead. This addresses a key source of incorrect answers: generating a plausible Spanish phrase without access to the exact audio prompt.
@@ -12,7 +16,7 @@ Adds a main-world microphone mixer for Rosetta pages. When Rosetta requests micr
 
 Improves Spanish speaking activities with a browser-local Spanish text-to-speech model (Xenova MMS-TTS Spanish), automatically activates a clearly identified microphone/start-recording control, and waits for Rosetta's visible feedback before claiming anything was accepted. Browser-native Spanish speech remains a fallback if local voice generation or playback fails. The voice model is downloaded on first use and cached by the browser. Its published model license is CC-BY-NC-4.0; this is intended for personal, non-commercial use.
 
-Important: generated audio is played through the computer's audio output. The extension does not inject audio into Rosetta's microphone stream or guarantee that the microphone hears speaker playback. A live Rosetta speaking-lesson test is still required to validate actual recognition on the user's device.
+Speech is generated locally and injected into the audio stream Rosetta receives when Rosetta uses the standard browser microphone API and microphone permission is granted. If Rosetta uses a different capture path, the assistant reports that it could not send audio rather than claiming success. A live Rosetta speaking-lesson test is still required to validate recognition on the user's account/device.
 
 ## Version 1.6.6
 
@@ -86,7 +90,7 @@ This is a Manifest V3 extension for Microsoft Edge and Google Chrome. It is limi
 
 ## Install (unpacked)
 
-1. Download the repository ZIP and extract it.
+1. Download the extension-only ZIP from the project download page and extract it. The extracted folder contains an `extension` folder with `manifest.json` inside.
 2. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome.
 3. Turn on **Developer mode**.
 4. Choose **Load unpacked** and select the repository's `extension` folder.
