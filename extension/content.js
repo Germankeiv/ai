@@ -754,7 +754,7 @@
         const exerciseType = String(result.exerciseType || "");
         if (!speakingTypes.has(exerciseType)) { setStatus("This is not one of your enabled speaking exercise types. Skipping it without answering."); return; }
         const transcriptEvidence = [snap.payload.text, ...(snap.payload.lessonEvidence || []).map(item => item?.text || "")].join("\n");
-        if (globalThis.GKInteraction.requiresAudioTranscript(transcriptEvidence, snap.payload.media)) {
+        if (exerciseType === "listen_repeat" && globalThis.GKInteraction.requiresAudioTranscript(transcriptEvidence, snap.payload.media)) {
           setStatus("This is a listen-and-repeat speaking prompt, but Rosetta has not exposed the spoken phrase as text or captions. I will not guess and submit a likely-wrong answer; waiting for usable transcript evidence.");
           return;
         }
