@@ -85,7 +85,7 @@
 
     // A written phrase explicitly attached to a speaking instruction is usable
     // even when the lesson does not expose a caption track.
-    const explicitPhrase = /(?:say|speak|repeat|read aloud)\s+(?:this|the following(?: phrase| sentence)?|the phrase|the sentence)?\s*[:：-]\s*[“"']?([\p{L}][^\n]{1,100})/iu;
+    const explicitPhrase = /(?:say|speak|repeat|read aloud)(?:\s+(?:this|the following(?: phrase| sentence)?|the phrase|the sentence))?\s*[:：-]\s*[“"']?([\p{L}][^\n]{1,100})/iu;
     return explicitPhrase.test(pageText);
   }
 
