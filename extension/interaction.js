@@ -69,6 +69,32 @@
     });
   }
 
+
+  function hasUsableSpeechTranscript(text, media) {
+    const pageText = String(text || "");
+    const items = Array.isArray(media) ? media : [];
+    const captionText = items.flatMap(item => {
+      if (!item || typeof item !== "object") return [];
+      const descriptions = item.type === "visible-caption" ? [item.description] : [];
+      const cues = Array.isArray(item.captions)
+        ? item.captions.flatMap(track => Array.isArray(track?.cues) ? track.cues : [])
+        : [];
+      return [...descriptions, ...cues].map(value => String(value || "").trim()).filter(Boolean);
+    });
+    if (captionText.some(value => value.length >= 2)) return true;
+
+    // A written phrase explicitly attached to a speaking instruction is usable
+    // even when the lesson does not expose a caption track.
+    const explicitPhrase = /(?:say|speak|repeat|read aloud)\\s+(?:this|the following(?: phrase| sentence)?|the phrase|the sentence)?\\s*[:：-]\\s*[“"']?([\\p{L}][^\\n]{1,100})/iu;
+    return explicitPhrase.test(pageText);
+  }
+
+  function requiresAudioTranscript(text, media) {
+    const pageText = String(text || "");
+    const repeatPrompt = /\\b(?:listen and repeat|repeat after me|repeat what you hear|say what you hear|repeat the phrase you hear|repeat the sentence you hear|listen to the phrase and repeat)\\b/i.test(pageText);
+    return repeatPrompt && !hasUsableSpeechTranscript(pageText, media);
+  }
+
   globalThis.GKInteraction = Object.freeze({
     isAllowedKey,
     isRosettaUrl,
@@ -78,6 +104,8 @@
     validScreenDrag,
     canDragBetweenElements,
     extractActiveCaptions,
+    hasUsableSpeechTranscript,
+    requiresAudioTranscript,
     extractVisibleScores
   });
 })();
