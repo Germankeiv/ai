@@ -12,8 +12,7 @@
   const SPEAKING_TYPES = Object.freeze(["listen_repeat", "read_speak", "picture_speak", "question_answer"]);
   function normalizeSpeakingTypes(value) {
     if (!Array.isArray(value)) return [...SPEAKING_TYPES];
-    const selected = SPEAKING_TYPES.filter(type => value.includes(type));
-    return selected.length ? selected : [...SPEAKING_TYPES];
+    return SPEAKING_TYPES.filter(type => value.includes(type));
   }
 
   function isRosettaUrl(url) {
