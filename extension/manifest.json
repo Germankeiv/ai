@@ -1,51 +1,19 @@
 {
   "manifest_version": 3,
   "name": "GermanKeiv AI — Rosetta Assistant",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "description": "Speaking-only Spanish lesson assistant for Rosetta Stone in Edge and Chrome.",
-  "permissions": [
-    "storage",
-    "activeTab",
-    "<all_urls>"
-  ],
+  "permissions": ["storage", "activeTab"],
   "host_permissions": [
+    "<all_urls>",
     "https://*.rosettastone.com/*",
     "https://rosettastone.com/*",
     "https://germankeiv.github.io/ai/*"
   ],
-  "action": {
-    "default_title": "GermanKeiv AI",
-    "default_popup": "popup.html"
-  },
+  "action": {"default_title": "GermanKeiv AI", "default_popup": "popup.html"},
   "content_scripts": [
-    {
-      "matches": [
-        "https://*.rosettastone.com/*",
-        "https://rosettastone.com/*"
-      ],
-      "js": [
-        "main-world-bridge.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": true,
-      "world": "MAIN"
-    },
-    {
-      "matches": [
-        "https://*.rosettastone.com/*",
-        "https://rosettastone.com/*"
-      ],
-      "js": [
-        "interaction.js",
-        "content.js"
-      ],
-      "run_at": "document_idle",
-      "all_frames": true,
-      "match_about_blank": true,
-      "match_origin_as_fallback": true
-    }
+    {"matches": ["https://*.rosettastone.com/*", "https://rosettastone.com/*"], "js": ["main-world-bridge.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN"},
+    {"matches": ["https://*.rosettastone.com/*", "https://rosettastone.com/*"], "js": ["interaction.js", "content.js"], "run_at": "document_idle", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true}
   ],
-  "background": {
-    "service_worker": "background.js"
-  }
+  "background": {"service_worker": "background.js"}
 }
