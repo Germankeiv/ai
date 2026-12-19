@@ -702,6 +702,10 @@
         return;
       }
       if (result.action === "speak") {
+        if (globalThis.GKInteraction.requiresAudioTranscript(snap.payload.text, snap.payload.media)) {
+          setStatus("This is a listen-and-repeat speaking prompt, but Rosetta has not exposed the spoken phrase as text or captions. I will not guess and submit a likely-wrong answer; waiting for usable transcript evidence.");
+          return;
+        }
         const phrase = String(result.value || "").trim();
         if (!phrase) { setStatus("I identified a speaking exercise, but the requested Spanish phrase is unclear. I will keep checking."); return; }
         const micPattern = /\b(start recording|record answer|record response|microphone|mic|speak|start speaking|tap to speak|record)\b/i;
