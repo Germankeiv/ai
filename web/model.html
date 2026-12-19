@@ -199,7 +199,7 @@ const SYSTEM_PROMPT = [
   "feedbackStatus is correct, incorrect, or unknown. Use correct or incorrect only when Rosetta visibly confirms the result. Do not infer correctness from confidence or audio delivery.",
   "scorePercent must exactly match a percentage in snapshot.visibleScores or be null. Never estimate a score. Only choose done when the activity is visibly complete and the score is at least 90.",
   "Output valid JSON only, with no markdown or commentary."
-].join("\\n");
+].join("\n");
 
 let analysisQueue = Promise.resolve();
 function enqueueAnalysis(snapshot, library) {
