@@ -1,5 +1,11 @@
 # GermanKeiv AI — Edge / Chrome extension
 
+## Version 1.6.7
+
+Improves Spanish speaking activities with a browser-local Spanish text-to-speech model (Xenova MMS-TTS Spanish), automatically activates a clearly identified microphone/start-recording control, and waits for Rosetta's visible feedback before claiming anything was accepted. Browser-native Spanish speech remains a fallback if local voice generation or playback fails. The voice model is downloaded on first use and cached by the browser. Its published model license is CC-BY-NC-4.0; this is intended for personal, non-commercial use.
+
+Important: generated audio is played through the computer's audio output. The extension does not inject audio into Rosetta's microphone stream or guarantee that the microphone hears speaker playback. A live Rosetta speaking-lesson test is still required to validate actual recognition on the user's device.
+
 ## Version 1.6.6
 
 Adds runtime recovery: if visual inference fails while a lesson is running, the assistant attempts to load and use the text-only backup instead of immediately pausing. The popup also handles an unavailable active-tab result without destructuring an undefined value.
