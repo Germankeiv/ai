@@ -134,37 +134,19 @@ async function loadModels() {
   if (loading) return loading;
   loading = (async () => {
     const library = await loadLibrary();
-    const { AutoProcessor, Qwen3_5ForConditionalGeneration, pipeline } = library;
-
-    // The visual model is optional. Speaking tasks that need only lesson text
-    // can still run through the smaller CPU/WASM text model.
-    try {
-      const modelId = "onnx-community/Qwen3.5-0.8B-ONNX";
-      reportStatus("Preparing visual model for picture-speaking lessons…", "loading");
-      processor = await AutoProcessor.from_pretrained(modelId, {
-        progress_callback: info => loadingProgress("Visual processor", info)
-      });
-      visionModel = await Qwen3_5ForConditionalGeneration.from_pretrained(modelId, {
-        dtype: { embed_tokens: "q4", vision_encoder: "fp16", decoder_model_merged: "q4" },
-        device: "webgpu",
-        progress_callback: info => loadingProgress("Visual model", info)
-      });
-      activeMode = "vision";
-      reportStatus("Visual model ready. Picture-speaking lessons can use image evidence.", "ready");
-    } catch (visionError) {
-      processor = null;
-      visionModel = null;
-      activeMode = "text";
-      reportStatus("Visual model unavailable; switching to CPU/WASM for text-based speaking lessons: " + String(visionError?.message || visionError).slice(0, 110), "fallback");
-      await loadTextBackup(pipeline);
-    }
+    // Speaking lessons should not wait for the large optional visual model.
+    // Start directly with the CPU/WASM text model; TTS loads independently.
+    activeMode = "text";
+    visionModel = null;
+    processor = null;
+    await loadTextBackup(library.pipeline, true);
     return library;
   })();
   try {
     return await loading;
   } catch (error) {
     loading = null;
-    reportStatus("AI model initialization failed: " + String(error?.message || error || "Unknown model error").slice(0, 220), "error");
+    reportStatus("Speaking model initialization failed: " + String(error?.message || error || "Unknown model error").slice(0, 220), "error");
     throw error;
   }
 }
